@@ -1,9 +1,12 @@
 export const AR = {
   brand: {
     university: 'جامعة المنصورة الأهلية',
+    platform: 'دورك',
+    platformLatin: 'Dorak',
     badge: 'ساعات التطوع',
     subtitle: 'مركز المسؤولية المجتمعية - لوحة متابعة الأنشطة التطوعية',
     logoAlt: 'شعار جامعة المنصورة الأهلية',
+    lockupAlt: 'شعار دورك — جامعة المنصورة الأهلية، دورك لتصنع أثر',
   },
   nav: {
     dashboard: 'لوحة التحكم',
@@ -343,7 +346,7 @@ export const AR = {
     notEligible: 'غير مؤهل بعد',
     allFacultiesTarget: 'كل الكليات',
     footerCenter: 'جامعة المنصورة الأهلية — مركز المسؤولية المجتمعية',
-    footerNote: 'تقرير مُنشأ آلياً من بيانات نظام ساعات التطوع والشهادات',
+    footerNote: 'تقرير مُنشأ آلياً من بيانات منصة دورك لساعات التطوع والشهادات',
     pagePrefix: 'صفحة',
   },
   analytics: {
