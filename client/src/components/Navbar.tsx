@@ -8,12 +8,16 @@ import { MobileBottomNav } from './MobileBottomNav';
 import { NotificationsBell } from './NotificationsBell';
 
 /**
- * Sticky top navigation bar. The Dorak lockup sits in a white brand zone built
- * into the bar itself (flush with the bar's top, bottom and start edges, split
- * from the navy by a thin gold rule); the zone's inner padding mirrors the
- * page container so the lockup aligns with the content column below. Every
- * control in the bar shares one 40px height rhythm (links, role chip, logout,
- * bell) so the bar reads as a single designed unit.
+ * Sticky top navigation bar (Direction A — «نظيف مينيمال»). The Dorak lockup
+ * sits in a white brand zone built into the bar itself (flush with the bar's
+ * top, bottom and start edges, split from the navy by a thin gold rule); the
+ * zone's inner padding mirrors the page container so the lockup aligns with
+ * the content column below. The nav itself is deliberately quiet: text-only
+ * links with generous spacing, the active one in bold white over a short gold
+ * underline, the role shown as small gold text with a shield glyph, and the
+ * bell as a borderless ghost circle. Logout is kept apart at the far end of
+ * the bar — icon plus its text label, behind a larger gap and a hairline
+ * divider — so it reads as a deliberate action, never as another nav item.
  */
 export function Navbar() {
   const { user, logout } = useAuth();
@@ -34,58 +38,62 @@ export function Navbar() {
           <img
             src={dorakLockup}
             alt={AR.brand.lockupAlt}
-            className="h-16 w-auto sm:h-[76px] lg:h-28"
+            className="h-[52px] w-auto lg:h-20"
           />
         </div>
         <div aria-hidden="true" className="w-[3px] shrink-0 bg-mnu-gold" />
 
-        <div className="flex min-w-0 flex-1 items-center justify-between gap-3 py-3 pe-4 ps-3 sm:pe-6 sm:ps-5 lg:pe-[max(2rem,calc((100vw-80rem)/2+2rem))]">
-          {/* Mobile keeps logout one tap away; the links move to the bottom dock. */}
-          <div className="flex flex-1 items-center justify-between lg:flex-none lg:justify-start">
-            <NotificationsBell />
-            <button
-              type="button"
-              onClick={handleLogout}
-              aria-label={AR.nav.logout}
-              className="flex h-10 w-10 items-center justify-center rounded-xl border border-white/20 bg-white/10 text-white transition hover:bg-rose-500/80 active:scale-95 cursor-pointer lg:hidden"
-            >
-              <LogOut className="h-[18px] w-[18px]" />
-            </button>
-          </div>
+        <div className="flex min-w-0 flex-1 items-center py-2 pe-4 ps-4 sm:pe-6 sm:ps-5 lg:pe-[max(2rem,calc((100vw-80rem)/2+2rem))]">
+          <NotificationsBell />
 
-          <nav className="hidden lg:flex flex-wrap items-center gap-2">
-            {navLinks.map(({ to, label, Icon, end }) => (
-              <NavLink
-                key={to}
-                to={to}
-                end={end}
-                className={({ isActive }) =>
-                  `flex h-10 items-center gap-1.5 rounded-xl border px-3 text-xs font-bold transition ${
-                    isActive
-                      ? 'border-white/25 bg-white/20 text-white'
-                      : 'border-transparent text-blue-100 hover:bg-white/10'
-                  }`
-                }
-              >
-                <Icon className="w-4 h-4 text-mnu-gold shrink-0" />
-                <span>{label}</span>
-              </NavLink>
-            ))}
+          {/* Mobile keeps logout one tap away at the far end of the bar, well
+              clear of the bell; the links themselves live in the bottom dock. */}
+          <button
+            type="button"
+            onClick={handleLogout}
+            aria-label={AR.nav.logout}
+            className="ms-auto flex h-10 w-10 items-center justify-center rounded-full text-white/85 transition hover:bg-white/10 hover:text-white active:scale-95 cursor-pointer lg:hidden"
+          >
+            <LogOut className="h-5 w-5" />
+          </button>
 
-            <span className="hidden lg:inline-flex h-10 items-center gap-1.5 rounded-full border border-emerald-400/30 bg-emerald-500/15 px-3.5 text-xs font-semibold text-emerald-200">
-              <ShieldCheck className="w-3.5 h-3.5" />
+          <nav className="ms-auto hidden flex-wrap items-center justify-end lg:flex">
+            <div className="flex flex-wrap items-center justify-end gap-x-4 gap-y-1 xl:gap-x-6 2xl:gap-x-7">
+              {navLinks.map(({ to, label, end }) => (
+                <NavLink
+                  key={to}
+                  to={to}
+                  end={end}
+                  className={({ isActive }) =>
+                    `relative whitespace-nowrap py-2 text-sm transition after:absolute after:inset-x-0 after:bottom-0 after:h-[3px] after:rounded-full after:bg-mnu-gold ${
+                      isActive
+                        ? 'font-extrabold text-white after:opacity-100'
+                        : 'font-semibold text-blue-100/70 after:opacity-0 hover:text-white'
+                    }`
+                  }
+                >
+                  {label}
+                </NavLink>
+              ))}
+            </div>
+
+            <span className="ms-6 inline-flex items-center gap-1.5 whitespace-nowrap text-xs font-bold text-mnu-gold xl:ms-9">
+              <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
               <span>{roleLabel}</span>
               {user?.role === 'dean' && user.faculty && (
-                <span className="text-emerald-100/90">— {user.faculty}</span>
+                <span className="text-mnu-gold/80">— {user.faculty}</span>
               )}
             </span>
 
+            {/* Logout stands apart from the nav group: a wider gap, a hairline
+                divider, and an explicit text label next to the icon. */}
+            <span aria-hidden="true" className="ms-6 h-6 w-px shrink-0 bg-white/15 xl:ms-9" />
             <button
               type="button"
               onClick={handleLogout}
-              className="flex h-10 items-center gap-1.5 rounded-xl border border-white/20 bg-white/10 px-3 text-xs font-bold text-white transition hover:bg-rose-500/80 active:scale-95 cursor-pointer"
+              className="ms-4 flex items-center gap-2 whitespace-nowrap rounded-full px-3 py-2 text-sm font-bold text-white/85 transition hover:bg-white/10 hover:text-white active:scale-95 cursor-pointer xl:ms-5"
             >
-              <LogOut className="w-4 h-4" />
+              <LogOut className="h-[18px] w-[18px]" />
               <span>{AR.nav.logout}</span>
             </button>
           </nav>
