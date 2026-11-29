@@ -3,7 +3,7 @@ import type { FormEvent } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { AlertCircle, CheckSquare, Square, UserPlus } from 'lucide-react';
 import { extractApiErrorMessage } from '../api/client';
-import { UniversityLogo } from '../components/UniversityLogo';
+import dorakLockup from '../assets/dorak-lockup.png';
 import { AR, INTEREST_LABELS } from '../constants/ar';
 import type { Faculty, InterestKey, VolunteerCategory } from '../constants/enums';
 import { CATEGORIES, FACULTIES, INTEREST_KEYS } from '../constants/enums';
@@ -159,9 +159,19 @@ export function RegisterPage() {
     <div className="min-h-screen flex items-center justify-center p-4 py-8">
       <div className="glass-card w-full max-w-2xl rounded-3xl p-6 sm:p-8 space-y-6">
         <div className="text-center space-y-3">
-          <UniversityLogo className="w-16 h-16 mx-auto bg-white shadow-lg shadow-mnu-500/20 ring-2 ring-mnu-500/15" />
-          <div>
-            <h1 className="text-xl sm:text-2xl font-black text-mnu-500">{AR.register.title}</h1>
+          <img
+            src={dorakLockup}
+            alt={AR.brand.lockupAlt}
+            className="mx-auto h-auto w-[220px] sm:w-[250px]"
+          />
+          <p className="text-xl sm:text-2xl font-black text-mnu-500">
+            {AR.brand.platform}{' '}
+            <span dir="ltr" className="inline-block text-mnu-gold">
+              {AR.brand.platformLatin}
+            </span>
+          </p>
+          <div className="pt-2 border-t border-slate-200/70">
+            <h1 className="text-base font-extrabold text-slate-800">{AR.register.title}</h1>
             <p className="text-xs text-slate-500 mt-1">{AR.register.subtitle}</p>
           </div>
         </div>

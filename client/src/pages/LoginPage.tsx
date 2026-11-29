@@ -3,7 +3,7 @@ import type { ComponentType, FormEvent } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { AlertCircle, GraduationCap, Lock, Mail, Shield, UserRound } from 'lucide-react';
 import { apiClient, extractApiErrorMessage } from '../api/client';
-import { UniversityLogo } from '../components/UniversityLogo';
+import dorakLockup from '../assets/dorak-lockup.png';
 import { AR } from '../constants/ar';
 import { getHomePathForUser, useAuth } from '../context/authContext';
 import type { AuthUser, DemoAccount } from '../types';
@@ -190,11 +190,17 @@ export function LoginPage() {
     <div className="min-h-screen flex items-center justify-center p-4">
       <div className="glass-card w-full max-w-md rounded-3xl p-6 sm:p-8 space-y-6 relative overflow-hidden">
         <div className="text-center space-y-3">
-          <UniversityLogo className="w-20 h-20 mx-auto bg-white shadow-lg shadow-mnu-500/20 ring-2 ring-mnu-500/15" />
-          <div>
-            <h1 className="text-xl sm:text-2xl font-black text-mnu-500">{AR.brand.university}</h1>
-            <p className="text-xs text-slate-500 mt-1">{AR.brand.subtitle}</p>
-          </div>
+          <img
+            src={dorakLockup}
+            alt={AR.brand.lockupAlt}
+            className="mx-auto h-auto w-[220px] sm:w-[250px]"
+          />
+          <h1 className="text-xl sm:text-2xl font-black text-mnu-500">
+            {AR.brand.platform}{' '}
+            <span dir="ltr" className="inline-block text-mnu-gold">
+              {AR.brand.platformLatin}
+            </span>
+          </h1>
           <div className="pt-2 border-t border-slate-200/70">
             <h2 className="text-base font-extrabold text-slate-800">{AR.auth.loginTitle}</h2>
             <p className="text-xs text-slate-500 mt-1">{AR.auth.loginSubtitle}</p>
