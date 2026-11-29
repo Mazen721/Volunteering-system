@@ -3,7 +3,7 @@ import type { ComponentType, FormEvent } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { AlertCircle, GraduationCap, Lock, Mail, Shield, UserRound } from 'lucide-react';
 import { apiClient, extractApiErrorMessage } from '../api/client';
-import dorakLockup from '../assets/dorak-lockup.svg';
+import dorakLockup from '../assets/dorak-lockup.png';
 import { AR } from '../constants/ar';
 import { getHomePathForUser, useAuth } from '../context/authContext';
 import type { AuthUser, DemoAccount } from '../types';

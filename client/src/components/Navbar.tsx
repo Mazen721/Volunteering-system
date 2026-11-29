@@ -1,6 +1,6 @@
 import { NavLink, useNavigate } from 'react-router-dom';
 import { LogOut, ShieldCheck } from 'lucide-react';
-import dorakLockup from '../assets/dorak-lockup.svg';
+import dorakLockup from '../assets/dorak-lockup.png';
 import { AR } from '../constants/ar';
 import { useAuth } from '../context/authContext';
 import { getNavLinks } from './navLinks';
