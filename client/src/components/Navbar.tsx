@@ -9,10 +9,12 @@ import { NotificationsBell } from './NotificationsBell';
 
 /**
  * Sticky top navigation bar (Direction A — «نظيف مينيمال»). The Dorak lockup
- * sits in a white brand zone built into the bar itself (flush with the bar's
- * top, bottom and start edges, split from the navy by a thin gold rule); the
- * zone's inner padding mirrors the page container so the lockup aligns with
- * the content column below. The nav itself is deliberately quiet: text-only
+ * sits in a brand zone built into the bar itself (flush with the bar's top,
+ * bottom and start edges, split from the navy by a thin gold rule); the zone
+ * hugs the lockup (~14px a side) and is filled with the page background
+ * colour (#f4f7fa, the body gradient's top stop) so it reads as a soft panel
+ * continuous with the page rather than a stark white slab. The nav itself is
+ * deliberately quiet: text-only
  * links with generous spacing, the active one in bold white over a short gold
  * underline, the role shown as small gold text with a shield glyph, and the
  * bell as a borderless ghost circle. Logout is kept apart at the far end of
@@ -34,7 +36,7 @@ export function Navbar() {
     <>
     <header className="sticky top-0 z-40 glass-nav text-white shadow-xl print:hidden">
       <div className="flex items-stretch">
-        <div className="flex shrink-0 items-center bg-white py-2 pe-3 ps-4 sm:pe-4 sm:ps-6 lg:ps-[max(2rem,calc((100vw-80rem)/2+2rem))]">
+        <div className="flex shrink-0 items-center bg-[#f4f7fa] px-[14px] py-2">
           <img
             src={dorakLockup}
             alt={AR.brand.lockupAlt}
