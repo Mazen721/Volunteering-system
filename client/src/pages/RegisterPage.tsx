@@ -3,7 +3,7 @@ import type { FormEvent } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { AlertCircle, CheckSquare, Square, UserPlus } from 'lucide-react';
 import { extractApiErrorMessage } from '../api/client';
-import dorakLockup from '../assets/dorak-lockup.png';
+import dorakLockup from '../assets/dorak-lockup.svg';
 import { AR, INTEREST_LABELS } from '../constants/ar';
 import type { Faculty, InterestKey, VolunteerCategory } from '../constants/enums';
 import { CATEGORIES, FACULTIES, INTEREST_KEYS } from '../constants/enums';
