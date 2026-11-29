@@ -47,14 +47,16 @@ export function Navbar() {
           <NotificationsBell />
 
           {/* Mobile keeps logout one tap away at the far end of the bar, well
-              clear of the bell; the links themselves live in the bottom dock. */}
+              clear of the bell, and labelled — an unlabelled exit glyph did
+              not read as sign-out. The links themselves live in the bottom dock. */}
           <button
             type="button"
             onClick={handleLogout}
             aria-label={AR.nav.logout}
-            className="ms-auto flex h-10 w-10 items-center justify-center rounded-full text-white/85 transition hover:bg-white/10 hover:text-white active:scale-95 cursor-pointer lg:hidden"
+            className="ms-auto flex h-10 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-3 text-white/85 transition hover:bg-white/10 hover:text-white active:scale-95 cursor-pointer lg:hidden"
           >
-            <LogOut className="h-5 w-5" />
+            <LogOut className="h-[18px] w-[18px] shrink-0" />
+            <span className="text-xs font-bold">{AR.nav.logout}</span>
           </button>
 
           <nav className="ms-auto hidden flex-wrap items-center justify-end lg:flex">
