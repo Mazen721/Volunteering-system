@@ -75,11 +75,11 @@ export function NotificationsBell() {
         type="button"
         onClick={handleToggle}
         aria-label={AR.notifications.title}
-        className="relative flex items-center justify-center bg-white/10 hover:bg-white/20 text-white p-2.5 rounded-xl border border-white/20 transition active:scale-95 cursor-pointer"
+        className="relative flex h-10 w-10 items-center justify-center rounded-xl border border-white/20 bg-white/10 text-white transition hover:bg-white/20 active:scale-95 cursor-pointer"
       >
-        <Bell className="w-4 h-4" />
+        <Bell className="h-[18px] w-[18px]" />
         {!loadFailed && unreadCount > 0 && (
-          <span className="absolute -top-1.5 -end-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-500 px-1 text-[9px] font-black text-white ring-2 ring-mnu-700">
+          <span className="absolute -top-1 -end-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-500 px-1 text-[9px] font-black text-white ring-2 ring-mnu-500">
             {formatNumber(unreadCount)}
           </span>
         )}
