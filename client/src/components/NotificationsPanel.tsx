@@ -12,6 +12,14 @@ interface NotificationsPanelProps {
 /**
  * The notifications dropdown: latest items, an honest error state when the
  * load failed (instead of pretending the list is empty), and an empty state.
+ *
+ * Placement: on mobile the panel is fixed to the viewport with even side
+ * margins, hanging just below the bar — anchoring it to the bell instead
+ * pushed it off-screen, because the bell sits near the screen's start edge
+ * and a start-anchored panel grows past the opposite edge (and the old
+ * `end-0` anchor grew it past the start edge). On desktop it drops from the
+ * bell, anchored at the bell's inline-start so it grows toward the centre
+ * of the screen, never outward.
  */
 export function NotificationsPanel({ notifications, loadFailed, onClose }: NotificationsPanelProps) {
   return (
@@ -23,7 +31,10 @@ export function NotificationsPanel({ notifications, loadFailed, onClose }: Notif
         onClick={onClose}
         className="fixed inset-0 z-40 cursor-default bg-transparent"
       />
-      <div className="absolute end-0 top-full z-50 mt-2 w-80 max-w-[86vw] rounded-2xl border border-slate-100 bg-white text-slate-800 shadow-2xl overflow-hidden">
+      <div
+        data-testid="notifications-panel"
+        className="fixed inset-x-3 top-[76px] z-50 overflow-hidden rounded-2xl border border-slate-100 bg-white text-slate-800 shadow-2xl lg:absolute lg:inset-x-auto lg:start-0 lg:top-full lg:mt-2 lg:w-80"
+      >
         <p className="px-4 py-3 text-xs font-black border-b border-slate-100">
           {AR.notifications.title}
         </p>
