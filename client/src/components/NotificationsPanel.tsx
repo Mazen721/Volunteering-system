@@ -33,7 +33,7 @@ export function NotificationsPanel({ notifications, loadFailed, onClose }: Notif
       />
       <div
         data-testid="notifications-panel"
-        className="fixed inset-x-3 top-[76px] z-50 overflow-hidden rounded-2xl border border-slate-100 bg-white text-slate-800 shadow-2xl lg:absolute lg:inset-x-auto lg:start-0 lg:top-full lg:mt-2 lg:w-80"
+        className="fixed inset-x-3 top-[68px] z-50 overflow-hidden rounded-2xl border border-slate-100 bg-white text-slate-800 shadow-2xl lg:absolute lg:inset-x-auto lg:start-0 lg:top-full lg:mt-2 lg:w-80"
       >
         <p className="px-4 py-3 text-xs font-black border-b border-slate-100">
           {AR.notifications.title}

@@ -40,7 +40,7 @@ export function Navbar() {
           <img
             src={dorakLockup}
             alt={AR.brand.lockupAlt}
-            className="h-[52px] w-auto lg:h-20"
+            className="h-11 w-auto lg:h-16"
           />
         </div>
         <div aria-hidden="true" className="w-[3px] shrink-0 bg-mnu-gold" />

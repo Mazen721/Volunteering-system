@@ -37,6 +37,8 @@ describe('NotificationsPanel placement (mobile off-screen regression)', () => {
     // panel past the screen edge.
     expect(panel.classList.contains('fixed')).toBe(true);
     expect(panel.classList.contains('inset-x-3')).toBe(true);
+    // Hangs ~8px under the 60px mobile bar (V1 compact header).
+    expect(panel.classList.contains('top-[68px]')).toBe(true);
 
     // Desktop: drops from the bell, anchored at its inline-start so the
     // panel grows toward the centre of the screen.
