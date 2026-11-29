@@ -214,7 +214,11 @@ describe('Phase 3 Authentication and Dashboard', () => {
 
     expect(screen.getByRole('heading', { name: AR.auth.loginTitle })).toBeInTheDocument();
     expect(window.location.pathname).toBe('/login');
-    expect(document.body.textContent).not.toMatch(/[A-Za-z]/);
+    // The Dorak brand is officially bilingual: the Latin wordmark in the
+    // brand heading is the one sanctioned non-Arabic string in the UI.
+    expect(document.body.textContent?.replaceAll(AR.brand.platformLatin, '')).not.toMatch(
+      /[A-Za-z]/,
+    );
   });
 
   it.each([
