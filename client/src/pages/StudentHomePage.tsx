@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom';
 import { ArrowLeft, CalendarClock, Info, LayoutGrid, RefreshCw, Sparkles, XCircle } from 'lucide-react';
 import { Navbar } from '../components/Navbar';
 import { HomeJourneyLine } from '../components/student/HomeJourneyLine';
+import { HomeNewsBlock } from '../components/student/HomeNewsBlock';
 import { OpportunityRow } from '../components/student/OpportunityRow';
 import { StudentHomeHero } from '../components/student/StudentHomeHero';
 import { AR } from '../constants/ar';
@@ -175,6 +176,8 @@ export function StudentHomePage() {
                 </>
               )}
             </section>
+
+            <HomeNewsBlock />
           </>
         )}
       </main>

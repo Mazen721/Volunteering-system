@@ -210,3 +210,68 @@ export const APPLICATION_STATUSES = [
 export type ApplicationStatus = (typeof APPLICATION_STATUSES)[number];
 
 export const DEFAULT_CERTIFICATE_HOURS = 30;
+
+/**
+ * News section («الأخبار») constants (specs/002-news-section, data-model §1).
+ * The photo cap reuses the opportunity custom-cover envelope: photos are
+ * stored on the NewsItem document as data URLs of at most ~1 MB.
+ */
+export const NEWS_PHOTO_MAX_LENGTH = CUSTOM_COVER_MAX_LENGTH;
+
+/** Hard cap for one `GET /api/news` page; paging is cursor-based. */
+export const NEWS_LIST_MAX_LIMIT = 50;
+
+export const NEWS_FETCH_ERROR_CODES = [
+  'NOT_FACEBOOK',
+  'FETCH_BLOCKED',
+  'NO_DATA',
+  'TIMEOUT',
+  'NETWORK_ERROR',
+] as const;
+
+export type NewsFetchErrorCode = (typeof NEWS_FETCH_ERROR_CODES)[number];
+
+export const NEWS_FETCH_WARNING_CODES = [
+  'PHOTO_MISSING',
+  'DATE_MISSING',
+  'PHOTO_TOO_LARGE',
+  'PHOTO_INVALID',
+  'TITLE_MISSING',
+  'BODY_MISSING',
+  'TITLE_TRUNCATED',
+] as const;
+
+export type NewsFetchWarningCode = (typeof NEWS_FETCH_WARNING_CODES)[number];
+
+/** Maximum accepted input image dimension in px per side (image-bomb guard). */
+export const NEWS_IMAGE_MAX_DIMENSION = 8192;
+
+/** Maximum accepted input image pixel count (40 megapixels). */
+export const NEWS_IMAGE_MAX_PIXELS = 40_000_000;
+
+/** Maximum accepted input image frame count. */
+export const NEWS_IMAGE_MAX_FRAMES = 100;
+
+/** Stored photos are downscaled to at most this many px on the longest side. */
+export const NEWS_IMAGE_TARGET_MAX_DIMENSION = 2048;
+
+/** Stored photos are re-encoded as JPEG at this quality (strips EXIF). */
+export const NEWS_IMAGE_JPEG_QUALITY = 82;
+
+/** Single overall deadline shared by fetch-preview page + photo fetches. */
+export const NEWS_FETCH_DEADLINE_MS = 15_000;
+
+/** fetch-preview rate limit per admin (requests/hour). */
+export const NEWS_FETCH_RATE_PER_ADMIN = 20;
+
+/** fetch-preview rate limit across all admins (requests/hour). */
+export const NEWS_FETCH_RATE_GLOBAL = 100;
+
+/** Concurrency semaphore bounding simultaneous outbound fetches. */
+export const NEWS_FETCH_MAX_CONCURRENT = 3;
+
+/** Dedup cache TTL for repeated previews of the same URL. */
+export const NEWS_FETCH_DEDUP_TTL_MS = 300_000;
+
+/** Maximum accepted length of a submitted fetch/source URL. */
+export const NEWS_URL_MAX_LENGTH = 2_048;

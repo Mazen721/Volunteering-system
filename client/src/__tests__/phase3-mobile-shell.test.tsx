@@ -138,24 +138,35 @@ afterAll(() => {
 
 describe('Phase 3 Mobile Bottom Dock (Concept A)', () => {
   it('shows_all_five_student_sections_in_the_dock_with_home_active', async () => {
+    // UPDATED for 002-news-section (T042/research §6): the student dock now
+    // shows four primaries + «المزيد»; «لوحتي» moved into the sheet alongside
+    // «الأخبار» — all five original sections remain reachable from the dock.
+    const user = userEvent.setup();
     renderAppAt('/home', buildUser());
 
     const dock = await getDock();
     expect(await within(dock).findByRole('link', { name: new RegExp(AR.studentPortal.nav.home) })).toBeInTheDocument();
     for (const label of [
-      AR.studentPortal.nav.dashboard,
       AR.studentPortal.nav.opportunities,
       AR.studentPortal.nav.applications,
       AR.studentPortal.nav.profile,
     ]) {
       expect(within(dock).getByRole('link', { name: new RegExp(label) })).toBeInTheDocument();
     }
-    // Students have no «المزيد» — everything fits in the dock.
-    expect(within(dock).queryByRole('button', { name: AR.nav.more })).not.toBeInTheDocument();
+    expect(
+      within(dock).queryByRole('link', { name: new RegExp(AR.studentPortal.nav.dashboard) })
+    ).not.toBeInTheDocument();
+    expect(within(dock).getByRole('button', { name: AR.nav.more })).toBeInTheDocument();
 
     const homeLink = within(dock).getByRole('link', { name: new RegExp(AR.studentPortal.nav.home) });
     expect(homeLink).toHaveAttribute('aria-current', 'page');
     expect(homeLink.className).toContain('bg-mnu-gold');
+
+    await user.click(within(dock).getByRole('button', { name: AR.nav.more }));
+    const dialog = await screen.findByRole('dialog', { name: AR.nav.more });
+    expect(
+      within(dialog).getByRole('link', { name: new RegExp(AR.studentPortal.nav.dashboard) })
+    ).toBeInTheDocument();
   });
 
   it('reserves_bottom_space_on_the_body_while_the_dock_is_mounted', async () => {

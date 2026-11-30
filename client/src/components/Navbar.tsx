@@ -61,8 +61,11 @@ export function Navbar() {
             <span className="text-xs font-bold">{AR.nav.logout}</span>
           </button>
 
-          <nav className="ms-auto hidden flex-wrap items-center justify-end lg:flex">
-            <div className="flex flex-wrap items-center justify-end gap-x-4 gap-y-1 xl:gap-x-6 2xl:gap-x-7">
+          <nav className="ms-auto hidden flex-nowrap items-center justify-end lg:flex">
+            {/* 8 links since «الأخبار» joined (002-news-section, T044): the row
+                must stay on ONE line at 1280px, so the link group never wraps
+                and its gaps tighten at lg, opening up again on wider screens. */}
+            <div className="flex flex-nowrap items-center justify-end gap-x-3 xl:gap-x-5 2xl:gap-x-6">
               {navLinks.map(({ to, label, end }) => (
                 <NavLink
                   key={to}
@@ -81,7 +84,7 @@ export function Navbar() {
               ))}
             </div>
 
-            <span className="ms-6 inline-flex items-center gap-1.5 whitespace-nowrap text-xs font-bold text-mnu-gold xl:ms-9">
+            <span className="ms-4 inline-flex items-center gap-1.5 whitespace-nowrap text-xs font-bold text-mnu-gold xl:ms-6">
               <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
               <span>{roleLabel}</span>
               {user?.role === 'dean' && user.faculty && (
@@ -91,7 +94,7 @@ export function Navbar() {
 
             {/* Logout stands apart from the nav group: a wider gap, a hairline
                 divider, and an explicit text label next to the icon. */}
-            <span aria-hidden="true" className="ms-6 h-6 w-px shrink-0 bg-white/15 xl:ms-9" />
+            <span aria-hidden="true" className="ms-4 h-6 w-px shrink-0 bg-white/15 xl:ms-6" />
             <button
               type="button"
               onClick={handleLogout}

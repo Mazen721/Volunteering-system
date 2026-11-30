@@ -1,0 +1,490 @@
+import { createHash } from 'node:crypto';
+import mongoose from 'mongoose';
+import sharp from 'sharp';
+import type { Metadata as SharpMetadata } from 'sharp';
+import {
+  NEWS_IMAGE_JPEG_QUALITY,
+  NEWS_IMAGE_MAX_DIMENSION,
+  NEWS_IMAGE_MAX_FRAMES,
+  NEWS_IMAGE_MAX_PIXELS,
+  NEWS_IMAGE_TARGET_MAX_DIMENSION,
+  NEWS_PHOTO_MAX_LENGTH,
+} from '../constants/enums.js';
+import { NewsItem } from '../models/NewsItem.js';
+import type { NewsItemLean, NewsItemLeanWithoutPhoto } from '../models/NewsItem.js';
+import { NewsAuditRecord } from '../models/NewsAuditRecord.js';
+import type { NewsAuditAction, NewsAuditResult } from '../models/NewsAuditRecord.js';
+import type { PublicUser } from './auth.service.js';
+import type { NewsCreateInput, NewsCursor, NewsUpdateInput } from '../validators/news.schema.js';
+import { encodeNewsCursor, NEWS_NOT_FOUND_MESSAGE } from '../validators/news.schema.js';
+import { AppError } from '../utils/errors.js';
+
+export interface NewsListItemDTO {
+  _id: string;
+  title: string;
+  summary: string;
+  date: string;
+  sourceUrl: string;
+  isExcerpt: boolean;
+  photoUrl: string;
+  isNewest: boolean;
+}
+
+export interface NewsDetailDTO {
+  _id: string;
+  title: string;
+  summary: string;
+  body: string;
+  date: string;
+  sourceUrl: string;
+  isExcerpt: boolean;
+  photoUrl: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface NewsAdminDTO extends NewsDetailDTO {
+  createdBy: string;
+  duplicateSource: boolean;
+}
+
+export interface NewsListResult {
+  news: NewsListItemDTO[];
+  nextCursor: string | null;
+  total: number;
+}
+
+export interface NewsPhotoImage {
+  contentType: string;
+  body: Buffer;
+  etag: string;
+}
+
+function assertValidNewsId(id: string): void {
+  if (!mongoose.isValidObjectId(id)) {
+    throw new AppError(404, NEWS_NOT_FOUND_MESSAGE);
+  }
+}
+
+/**
+ * Canonical source key (T005): deterministic normalization ONLY — scheme/host
+ * lowercased, trailing slash stripped from the path, tracking parameters
+ * (fbclid, utm_*) dropped, remaining parameters sorted, and the
+ * /share/p/<id>/ and /share/<id>/ path forms both normalized to /share/<id>.
+ * No network resolution is performed. Empty/unparseable input yields ''.
+ */
+export function computeSourceKey(sourceUrl: string): string {
+  const trimmed = sourceUrl.trim();
+  if (!trimmed) {
+    return '';
+  }
+  let url: URL;
+  try {
+    url = new URL(trimmed);
+  } catch {
+    return '';
+  }
+  let path = url.pathname;
+  const shareMatch = /^\/share\/(?:p\/)?([^/]+)\/?$/.exec(path);
+  if (shareMatch) {
+    path = `/share/${shareMatch[1]}`;
+  } else if (path.length > 1) {
+    path = path.replace(/\/+$/, '');
+  }
+  const params = new URLSearchParams();
+  const kept: [string, string][] = [];
+  url.searchParams.forEach((value, key) => {
+    const lowerKey = key.toLowerCase();
+    if (lowerKey === 'fbclid' || lowerKey.startsWith('utm_')) {
+      return;
+    }
+    kept.push([key, value]);
+  });
+  kept.sort(([keyA, valueA], [keyB, valueB]) =>
+    keyA === keyB ? valueA.localeCompare(valueB) : keyA.localeCompare(keyB)
+  );
+  for (const [key, value] of kept) {
+    params.append(key, value);
+  }
+  const query = params.toString();
+  return `${url.host.toLowerCase()}${path}${query ? `?${query}` : ''}`;
+}
+
+/** Finds another item carrying the same non-empty canonical source key. */
+export async function findDuplicateBySourceKey(
+  sourceKey: string,
+  excludeId?: string
+): Promise<NewsItemLeanWithoutPhoto | null> {
+  if (!sourceKey) {
+    return null;
+  }
+  const filter: Record<string, unknown> = { sourceKey };
+  if (excludeId && mongoose.isValidObjectId(excludeId)) {
+    filter._id = { $ne: new mongoose.Types.ObjectId(excludeId) };
+  }
+  return NewsItem.findOne(filter).select('-photo').lean<NewsItemLeanWithoutPhoto>();
+}
+
+export async function checkSourceExists(
+  url: string,
+  excludeId?: string
+): Promise<{ exists: boolean; existingId?: string }> {
+  const duplicate = await findDuplicateBySourceKey(computeSourceKey(url), excludeId);
+  if (!duplicate) {
+    return { exists: false };
+  }
+  return { exists: true, existingId: duplicate._id.toString() };
+}
+
+/**
+ * Photo pipeline (T006, research §1): decode-verify with sharp — the bytes
+ * must actually decode and the decoded format must match the declared data
+ * URL type — enforce the dimension/pixel/frame limits, downscale to at most
+ * NEWS_IMAGE_TARGET_MAX_DIMENSION, and re-encode as JPEG at
+ * NEWS_IMAGE_JPEG_QUALITY (the re-encode strips EXIF). Returns the stored
+ * data URL; rejects with an Arabic AppError 400 on any failure.
+ */
+export async function processNewsPhoto(dataUrl: string): Promise<string> {
+  const match = /^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/]+={0,2})$/.exec(dataUrl);
+  if (!match) {
+    throw new AppError(400, 'صورة الخبر يجب أن تكون صورة بصيغة مدعومة (jpeg أو png أو webp)');
+  }
+  const declaredFormat = match[1] ?? '';
+  const buffer = Buffer.from(match[2] ?? '', 'base64');
+  if (buffer.length === 0) {
+    throw new AppError(400, 'صورة الخبر غير صالحة');
+  }
+
+  let metadata: SharpMetadata;
+  try {
+    metadata = await sharp(buffer).metadata();
+  } catch {
+    throw new AppError(400, 'صورة الخبر غير صالحة أو تالفة');
+  }
+  if (!metadata.format || metadata.format !== declaredFormat) {
+    throw new AppError(400, 'نوع الصورة لا يطابق محتواها الفعلي');
+  }
+  if (!metadata.width || !metadata.height) {
+    throw new AppError(400, 'صورة الخبر غير صالحة أو تالفة');
+  }
+  if (metadata.width > NEWS_IMAGE_MAX_DIMENSION || metadata.height > NEWS_IMAGE_MAX_DIMENSION) {
+    throw new AppError(400, 'أبعاد الصورة تتجاوز الحد المسموح به');
+  }
+  if (metadata.width * metadata.height > NEWS_IMAGE_MAX_PIXELS) {
+    throw new AppError(400, 'حجم الصورة بالبكسل يتجاوز الحد المسموح به');
+  }
+  if ((metadata.pages ?? 1) > NEWS_IMAGE_MAX_FRAMES) {
+    throw new AppError(400, 'عدد إطارات الصورة يتجاوز الحد المسموح به');
+  }
+
+  let encoded: Buffer;
+  try {
+    encoded = await sharp(buffer)
+      .resize(NEWS_IMAGE_TARGET_MAX_DIMENSION, NEWS_IMAGE_TARGET_MAX_DIMENSION, {
+        fit: 'inside',
+        withoutEnlargement: true,
+      })
+      .jpeg({ quality: NEWS_IMAGE_JPEG_QUALITY })
+      .toBuffer();
+  } catch {
+    throw new AppError(400, 'صورة الخبر غير صالحة أو تالفة');
+  }
+
+  const stored = `data:image/jpeg;base64,${encoded.toString('base64')}`;
+  if (stored.length > NEWS_PHOTO_MAX_LENGTH) {
+    throw new AppError(400, 'صورة الخبر أكبر من الحد المسموح به (1 ميجابايت)');
+  }
+  return stored;
+}
+
+/**
+ * Decodes a stored news photo for the photo route, mirroring
+ * getOpportunityCoverImage: SHA-256-derived ETag over the stored data URL.
+ */
+export async function getNewsPhotoImage(id: string): Promise<NewsPhotoImage | null> {
+  if (!mongoose.isValidObjectId(id)) {
+    return null;
+  }
+  const item = await NewsItem.findById(id).select('photo').lean<{ photo?: string }>();
+  const dataUrl = item?.photo;
+  if (!dataUrl) {
+    return null;
+  }
+  const match = /^data:(image\/[a-z0-9.+-]+);base64,([a-z0-9+/=\s]+)$/i.exec(dataUrl);
+  if (!match) {
+    return null;
+  }
+  const body = Buffer.from(match[2] ?? '', 'base64');
+  if (body.length === 0) {
+    return null;
+  }
+  const etag = `"${createHash('sha256').update(dataUrl).digest('hex').slice(0, 32)}"`;
+  return { contentType: match[1] ?? 'application/octet-stream', body, etag };
+}
+
+/**
+ * Writes one immutable audit record (T003/T008). Successful mutations are
+ * recorded here in the service; failed mutation attempts are recorded at the
+ * route layer via this same helper. Field NAMES only — never photo data.
+ */
+export async function writeNewsAuditRecord(input: {
+  actor: PublicUser;
+  action: NewsAuditAction;
+  itemId: string | null;
+  sourceKey: string | null;
+  result: NewsAuditResult;
+  changedFields?: string[];
+}): Promise<void> {
+  await NewsAuditRecord.create({
+    actor: { userId: new mongoose.Types.ObjectId(input.actor.id), role: input.actor.role },
+    action: input.action,
+    itemId:
+      input.itemId && mongoose.isValidObjectId(input.itemId)
+        ? new mongoose.Types.ObjectId(input.itemId)
+        : null,
+    sourceKey: input.sourceKey,
+    timestamp: new Date(),
+    result: input.result,
+    changedFields: input.changedFields ?? [],
+  });
+}
+
+function toListItemDTO(item: NewsItemLeanWithoutPhoto, newestId: string | null): NewsListItemDTO {
+  const id = item._id.toString();
+  return {
+    _id: id,
+    title: item.title,
+    summary: item.summary,
+    date: item.date.toISOString(),
+    sourceUrl: item.sourceUrl,
+    isExcerpt: item.isExcerpt,
+    photoUrl: `/api/news/${id}/photo`,
+    isNewest: newestId !== null && id === newestId,
+  };
+}
+
+function toDetailDTO(item: NewsItemLeanWithoutPhoto): NewsDetailDTO {
+  const id = item._id.toString();
+  return {
+    _id: id,
+    title: item.title,
+    summary: item.summary,
+    body: item.body,
+    date: item.date.toISOString(),
+    sourceUrl: item.sourceUrl,
+    isExcerpt: item.isExcerpt,
+    photoUrl: `/api/news/${id}/photo`,
+    createdAt: item.createdAt.toISOString(),
+    updatedAt: item.updatedAt.toISOString(),
+  };
+}
+
+function toAdminDTO(item: NewsItemLeanWithoutPhoto, duplicateSource: boolean): NewsAdminDTO {
+  return {
+    ...toDetailDTO(item),
+    createdBy: item.createdBy.toString(),
+    duplicateSource,
+  };
+}
+
+/**
+ * Lists news with cursor paging (T007): order date desc, createdAt desc,
+ * _id desc; the single global newest item carries isNewest. No faculty
+ * scoping anywhere (FR-006).
+ */
+export async function listNews(query: {
+  limit: number;
+  cursor?: NewsCursor;
+}): Promise<NewsListResult> {
+  const { limit, cursor } = query;
+  const filter: Record<string, unknown> = {};
+  if (cursor) {
+    const cursorDate = new Date(cursor.d);
+    const cursorCreatedAt = new Date(cursor.c);
+    const cursorId = new mongoose.Types.ObjectId(cursor.i);
+    filter.$or = [
+      { date: { $lt: cursorDate } },
+      { date: cursorDate, createdAt: { $lt: cursorCreatedAt } },
+      { date: cursorDate, createdAt: cursorCreatedAt, _id: { $lt: cursorId } },
+    ];
+  }
+
+  const [total, newest, rows] = await Promise.all([
+    NewsItem.countDocuments({}),
+    NewsItem.findOne({})
+      .sort({ date: -1, createdAt: -1, _id: -1 })
+      .select('_id')
+      .lean<{ _id: mongoose.Types.ObjectId }>(),
+    NewsItem.find(filter)
+      .select('-photo')
+      .sort({ date: -1, createdAt: -1, _id: -1 })
+      .limit(limit + 1)
+      .lean<NewsItemLeanWithoutPhoto[]>(),
+  ]);
+
+  const hasMore = rows.length > limit;
+  const pageRows = hasMore ? rows.slice(0, limit) : rows;
+  const last = pageRows[pageRows.length - 1];
+  const nextCursor =
+    hasMore && last
+      ? encodeNewsCursor({
+          d: last.date.toISOString(),
+          c: last.createdAt.toISOString(),
+          i: last._id.toString(),
+        })
+      : null;
+
+  const newestId = newest ? newest._id.toString() : null;
+  return {
+    news: pageRows.map((item) => toListItemDTO(item, newestId)),
+    nextCursor,
+    total,
+  };
+}
+
+export async function getNewsById(id: string): Promise<NewsDetailDTO> {
+  assertValidNewsId(id);
+  const item = await NewsItem.findById(id).select('-photo').lean<NewsItemLeanWithoutPhoto>();
+  if (!item) {
+    throw new AppError(404, NEWS_NOT_FOUND_MESSAGE);
+  }
+  return toDetailDTO(item);
+}
+
+export async function createNews(
+  payload: NewsCreateInput,
+  user: PublicUser
+): Promise<NewsAdminDTO> {
+  const sourceUrl = (payload.sourceUrl ?? '').trim();
+  const sourceKey = computeSourceKey(sourceUrl);
+  const photo = await processNewsPhoto(payload.photo);
+  const duplicate = await findDuplicateBySourceKey(sourceKey);
+
+  const created = await NewsItem.create({
+    title: payload.title,
+    summary: payload.summary,
+    body: payload.body,
+    photo,
+    date: payload.date,
+    sourceUrl,
+    sourceKey,
+    isExcerpt: payload.isExcerpt ?? false,
+    createdBy: new mongoose.Types.ObjectId(user.id),
+    updatedBy: new mongoose.Types.ObjectId(user.id),
+  });
+
+  await writeNewsAuditRecord({
+    actor: user,
+    action: 'create',
+    itemId: created._id.toString(),
+    sourceKey: sourceKey || null,
+    result: 'success',
+  });
+
+  const item = await NewsItem.findById(created._id)
+    .select('-photo')
+    .lean<NewsItemLeanWithoutPhoto>();
+  if (!item) {
+    throw new AppError(404, NEWS_NOT_FOUND_MESSAGE);
+  }
+  return toAdminDTO(item, duplicate !== null);
+}
+
+export async function updateNews(
+  id: string,
+  payload: NewsUpdateInput,
+  user: PublicUser
+): Promise<NewsAdminDTO> {
+  assertValidNewsId(id);
+  const existing = await NewsItem.findById(id).lean<NewsItemLean>();
+  if (!existing) {
+    throw new AppError(404, NEWS_NOT_FOUND_MESSAGE);
+  }
+
+  // Cross-field rule against the MERGED result (contracts §2, FR-016): an
+  // excerpt item must always keep a source link.
+  const nextSourceUrl =
+    payload.sourceUrl !== undefined ? (payload.sourceUrl ?? '').trim() : existing.sourceUrl;
+  const nextIsExcerpt = payload.isExcerpt !== undefined ? payload.isExcerpt : existing.isExcerpt;
+  if (nextIsExcerpt && !nextSourceUrl) {
+    throw new AppError(400, 'رابط المصدر مطلوب عند نشر مقتطف من الخبر');
+  }
+
+  const updates: Record<string, unknown> = {};
+  const changedFields: string[] = [];
+
+  if (payload.title !== undefined && payload.title !== existing.title) {
+    updates.title = payload.title;
+    changedFields.push('title');
+  }
+  if (payload.summary !== undefined && payload.summary !== existing.summary) {
+    updates.summary = payload.summary;
+    changedFields.push('summary');
+  }
+  if (payload.body !== undefined && payload.body !== existing.body) {
+    updates.body = payload.body;
+    changedFields.push('body');
+  }
+  if (payload.date !== undefined && payload.date.getTime() !== existing.date.getTime()) {
+    updates.date = payload.date;
+    changedFields.push('date');
+  }
+  if (payload.photo !== undefined) {
+    const processed = await processNewsPhoto(payload.photo);
+    if (processed !== existing.photo) {
+      updates.photo = processed;
+      changedFields.push('photo');
+    }
+  }
+  let nextSourceKey = existing.sourceKey;
+  if (payload.sourceUrl !== undefined && nextSourceUrl !== existing.sourceUrl) {
+    updates.sourceUrl = nextSourceUrl;
+    nextSourceKey = computeSourceKey(nextSourceUrl);
+    updates.sourceKey = nextSourceKey;
+    changedFields.push('sourceUrl');
+  }
+  if (payload.isExcerpt !== undefined && payload.isExcerpt !== existing.isExcerpt) {
+    updates.isExcerpt = payload.isExcerpt;
+    changedFields.push('isExcerpt');
+  }
+
+  const duplicate = await findDuplicateBySourceKey(nextSourceKey, id);
+
+  const updated = await NewsItem.findByIdAndUpdate(
+    existing._id,
+    { $set: { ...updates, updatedBy: new mongoose.Types.ObjectId(user.id) } },
+    { returnDocument: 'after', runValidators: true }
+  )
+    .select('-photo')
+    .lean<NewsItemLeanWithoutPhoto>();
+  if (!updated) {
+    throw new AppError(404, NEWS_NOT_FOUND_MESSAGE);
+  }
+
+  await writeNewsAuditRecord({
+    actor: user,
+    action: 'update',
+    itemId: id,
+    sourceKey: nextSourceKey || null,
+    result: 'success',
+    changedFields,
+  });
+
+  return toAdminDTO(updated, duplicate !== null);
+}
+
+export async function deleteNews(id: string, user: PublicUser): Promise<void> {
+  assertValidNewsId(id);
+  const existing = await NewsItem.findById(id).select('-photo').lean<NewsItemLeanWithoutPhoto>();
+  if (!existing) {
+    throw new AppError(404, NEWS_NOT_FOUND_MESSAGE);
+  }
+  await NewsItem.deleteOne({ _id: existing._id });
+  await writeNewsAuditRecord({
+    actor: user,
+    action: 'delete',
+    itemId: id,
+    sourceKey: existing.sourceKey || null,
+    result: 'success',
+  });
+}

@@ -5,6 +5,7 @@ import {
   FileSpreadsheet,
   Home,
   LayoutDashboard,
+  Newspaper,
   Shield,
   UserCheck,
   UserRound,
@@ -67,6 +68,10 @@ export function getNavLinks(role: UserRole | undefined): NavLinkItem[] {
     // Manual activities / hours approval is legacy since opportunities + live check-in
     // took over, so it sits last for staff on both desktop and mobile.
     { to: '/activities', label: AR.nav.activities, Icon: ClipboardList, end: true, roles: ['admin', 'dean'] },
+    // News (002-news-section): one item for ALL roles, appended LAST so it is
+    // the final link in every role's list; end: false keeps «الأخبار»
+    // highlighted on detail/manage/form sub-routes.
+    { to: '/news', label: AR.nav.news, Icon: Newspaper, end: false, roles: ['admin', 'dean', 'student'] },
   ];
   return allLinks.filter((item) => item.roles.includes(effectiveRole));
 }

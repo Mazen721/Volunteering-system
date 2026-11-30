@@ -12,7 +12,15 @@ import { getNavLinks, type NavLinkItem } from './navLinks';
  * Activities (manual hours approval) is legacy since opportunities + check-in took over,
  * so it lives in «المزيد» at the end; Opportunities Manage is the daily work and is primary. */
 const STAFF_PRIMARY_PATHS = ['/', '/volunteers', '/approvals', '/opportunities/manage'];
+/** Student primaries (002-news-section, research §6): «لوحتي» (/me) moved into
+ * the «المزيد» sheet alongside «الأخبار» (/news) so the dock stays at 5 slots. */
+const STUDENT_PRIMARY_PATHS = ['/home', '/opportunities', '/me/applications', '/me/profile'];
 const APPROVALS_PATH = '/approvals';
+
+/** A route matches exactly when `end`, otherwise exactly or as a sub-route. */
+function routeMatches(pathname: string, to: string, end: boolean): boolean {
+  return end ? pathname === to : pathname === to || pathname.startsWith(`${to}/`);
+}
 
 function dockItemClass({ isActive }: { isActive: boolean }): string {
   // flex-1 + min-w-0: the five items always share the bar equally, so the
@@ -49,9 +57,10 @@ function DockItem({
 }
 
 /**
- * Floating bottom dock for small screens (Concept A): students get all five
- * sections; deans/admin get four primary sections plus a «المزيد» sheet holding
- * the remaining sections and logout. Desktop keeps the top navbar only.
+ * Floating bottom dock for small screens (Concept A): every role gets four
+ * primary sections plus a «المزيد» sheet holding the remaining sections and
+ * logout (staff pattern, generalized to students by 002-news-section —
+ * research §6). Desktop keeps the top navbar only.
  */
 export function MobileBottomNav() {
   const { user, logout } = useAuth();
@@ -102,14 +111,20 @@ export function MobileBottomNav() {
   if (!user) return null;
 
   const links = getNavLinks(user.role);
-  const primaryItems = isStaff
-    ? STAFF_PRIMARY_PATHS.map((path) => links.find((item) => item.to === path)).filter(
-        (item): item is NavLinkItem => Boolean(item)
-      )
-    : links;
-  const moreItems = isStaff
-    ? links.filter((item) => !STAFF_PRIMARY_PATHS.includes(item.to))
-    : [];
+  const primaryPaths = isStaff ? STAFF_PRIMARY_PATHS : STUDENT_PRIMARY_PATHS;
+  const primaryItems = primaryPaths
+    .map((path) => links.find((item) => item.to === path))
+    .filter((item): item is NavLinkItem => Boolean(item));
+  const moreItems = links.filter((item) => !primaryPaths.includes(item.to));
+  // «المزيد» active state (research §6, M22): the sheet owns its routes, but
+  // a PRIMARY dock item wins over the sheet — on /me/profile the «حسابي»
+  // primary is active and «المزيد» is not, even though /me is a sheet route.
+  const primaryActive = primaryItems.some((item) =>
+    routeMatches(location.pathname, item.to, item.end)
+  );
+  const moreActive =
+    !primaryActive &&
+    moreItems.some((item) => routeMatches(location.pathname, item.to, item.end));
 
   function handleLogout() {
     setMoreOpen(false);
@@ -131,13 +146,16 @@ export function MobileBottomNav() {
               badge={item.to === APPROVALS_PATH ? pendingApprovals : null}
             />
           ))}
-          {isStaff && (
+          {moreItems.length > 0 && (
             <button
               type="button"
               onClick={() => setMoreOpen(true)}
               aria-haspopup="dialog"
               aria-expanded={moreOpen}
-              className="flex min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-[20px] px-1 py-2 text-[9px] font-bold text-white/55 transition hover:text-white active:scale-95 cursor-pointer"
+              aria-current={moreActive ? 'page' : undefined}
+              className={`flex min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-[20px] px-1 py-2 text-[9px] font-bold transition active:scale-95 cursor-pointer ${
+                moreActive ? 'bg-mnu-gold text-mnu-700 shadow-md' : 'text-white/55 hover:text-white'
+              }`}
             >
               <MoreHorizontal className="h-[22px] w-[22px]" />
               <span className="max-w-full whitespace-nowrap">{AR.nav.more}</span>
@@ -146,7 +164,7 @@ export function MobileBottomNav() {
         </div>
       </nav>
 
-      {isStaff && moreOpen && (
+      {moreOpen && moreItems.length > 0 && (
         <div className="fixed inset-0 z-[60] lg:hidden" role="dialog" aria-modal="true" aria-label={AR.nav.more}>
           <button
             type="button"
@@ -167,21 +185,37 @@ export function MobileBottomNav() {
                 <X className="h-4 w-4" />
               </button>
             </div>
-            {moreItems.map(({ to, label, Icon, end }) => (
-              <NavLink
-                key={to}
-                to={to}
-                end={end}
-                onClick={() => setMoreOpen(false)}
-                className="flex items-center gap-3 border-b border-slate-100 py-3.5 last:border-b-0"
-              >
-                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-mnu-50 text-mnu-500">
-                  <Icon className="h-[22px] w-[22px]" />
-                </span>
-                <span className="flex-1 text-sm font-extrabold text-slate-800">{label}</span>
-                <ChevronLeft className="h-4 w-4 text-slate-300" />
-              </NavLink>
-            ))}
+            {moreItems.map(({ to, label, Icon, end }) => {
+              const rowActive = routeMatches(location.pathname, to, end);
+              return (
+                <NavLink
+                  key={to}
+                  to={to}
+                  end={end}
+                  onClick={() => setMoreOpen(false)}
+                  aria-current={rowActive ? 'page' : undefined}
+                  className={`flex items-center gap-3 border-b border-slate-100 py-3.5 last:border-b-0 ${
+                    rowActive ? 'bg-mnu-50' : ''
+                  }`}
+                >
+                  <span
+                    className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl ${
+                      rowActive ? 'bg-mnu-gold/25 text-mnu-700' : 'bg-mnu-50 text-mnu-500'
+                    }`}
+                  >
+                    <Icon className="h-[22px] w-[22px]" />
+                  </span>
+                  <span
+                    className={`flex-1 text-sm font-extrabold ${
+                      rowActive ? 'text-mnu-700' : 'text-slate-800'
+                    }`}
+                  >
+                    {label}
+                  </span>
+                  <ChevronLeft className="h-4 w-4 text-slate-300" />
+                </NavLink>
+              );
+            })}
             <button
               type="button"
               onClick={handleLogout}

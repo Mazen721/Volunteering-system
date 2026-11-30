@@ -81,3 +81,30 @@ export const INTEREST_KEYS = [
 ] as const;
 
 export type InterestKey = (typeof INTEREST_KEYS)[number];
+
+/** Mirrors NEWS_FETCH_ERROR_CODES in server/src/constants/enums.ts (002-news-section). */
+export const NEWS_FETCH_ERROR_CODES = [
+  'NOT_FACEBOOK',
+  'FETCH_BLOCKED',
+  'NO_DATA',
+  'TIMEOUT',
+  'NETWORK_ERROR',
+] as const;
+
+export type NewsFetchErrorCode = (typeof NEWS_FETCH_ERROR_CODES)[number];
+
+/** Mirrors NEWS_FETCH_WARNING_CODES in server/src/constants/enums.ts (002-news-section). */
+export const NEWS_FETCH_WARNING_CODES = [
+  'PHOTO_MISSING',
+  'DATE_MISSING',
+  'PHOTO_TOO_LARGE',
+  'PHOTO_INVALID',
+  'TITLE_MISSING',
+  'BODY_MISSING',
+  'TITLE_TRUNCATED',
+] as const;
+
+export type NewsFetchWarningCode = (typeof NEWS_FETCH_WARNING_CODES)[number];
+
+/** Client timeout for fetch-preview calls — above the server's 15s deadline. */
+export const NEWS_FETCH_CLIENT_TIMEOUT_MS = 20_000;

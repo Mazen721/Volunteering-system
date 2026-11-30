@@ -35,6 +35,18 @@ const ImportExportPage = lazy(() =>
 const MyApplicationsPage = lazy(() =>
   import('./pages/MyApplicationsPage').then((module) => ({ default: module.MyApplicationsPage }))
 );
+const NewsDetailPage = lazy(() =>
+  import('./pages/NewsDetailPage').then((module) => ({ default: module.NewsDetailPage }))
+);
+const NewsListPage = lazy(() =>
+  import('./pages/NewsListPage').then((module) => ({ default: module.NewsListPage }))
+);
+const NewsFormPage = lazy(() =>
+  import('./pages/NewsFormPage').then((module) => ({ default: module.NewsFormPage }))
+);
+const NewsManagePage = lazy(() =>
+  import('./pages/NewsManagePage').then((module) => ({ default: module.NewsManagePage }))
+);
 const OpportunitiesBoardPage = lazy(() =>
   import('./pages/OpportunitiesBoardPage').then((module) => ({
     default: module.OpportunitiesBoardPage,
@@ -129,6 +141,13 @@ export default function App() {
               </Route>
               <Route element={<ProtectedRoute allowedRoles={['admin', 'dean', 'student']} />}>
                 <Route path="/opportunities/:id/live" element={<OpportunityLivePage />} />
+                <Route path="/news" element={<NewsListPage />} />
+                <Route path="/news/:id" element={<NewsDetailPage />} />
+              </Route>
+              <Route element={<ProtectedRoute allowedRoles={['admin']} />}>
+                <Route path="/news/manage" element={<NewsManagePage />} />
+                <Route path="/news/new" element={<NewsFormPage />} />
+                <Route path="/news/:id/edit" element={<NewsFormPage />} />
               </Route>
               <Route element={<ProtectedRoute allowedRoles={['student']} />}>
                 <Route path="/home" element={<StudentHomePage />} />

@@ -484,9 +484,23 @@ async function seedDemoOpportunitiesAndLinks(
 }
 
 /**
+ * Demo-seed production guard (002-news T066): the demo seed resets content
+ * to demo data, so it refuses to run with NODE_ENV=production unless the
+ * operator explicitly sets ALLOW_PRODUCTION_DEMO_SEED=1.
+ */
+export function assertDemoSeedAllowed(): void {
+  if (process.env.NODE_ENV === 'production' && process.env.ALLOW_PRODUCTION_DEMO_SEED !== '1') {
+    throw new Error(
+      'Refusing to run the demo seed with NODE_ENV=production (set ALLOW_PRODUCTION_DEMO_SEED=1 to override)'
+    );
+  }
+}
+
+/**
  * Idempotently seeds approved/pending demo students and upcoming, live, and completed opportunities.
  */
 export async function seedDemoData(adminPassword: string): Promise<void> {
+  assertDemoSeedAllowed();
   const admin = await User.findOne({ role: 'admin' }).lean<UserLean>();
   if (!admin) {
     throw new Error('Admin user must exist before seeding demo data');
@@ -507,6 +521,7 @@ export async function seedDatabase({
   adminPassword,
   includeDemoData = false,
 }: SeedDatabaseOptions): Promise<SeedDatabaseResult> {
+  assertDemoSeedAllowed();
   await upsertSettings();
   await upsertAdminUser(adminEmail, adminPassword);
   await upsertDemoDeans(adminPassword);

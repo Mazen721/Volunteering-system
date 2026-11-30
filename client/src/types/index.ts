@@ -5,6 +5,7 @@ import type {
   ApprovalMode,
   Faculty,
   InterestKey,
+  NewsFetchWarningCode,
   OpportunityPhase,
   OpportunityStatus,
   UserRole,
@@ -741,4 +742,99 @@ export interface ActionItemsResponse {
 
 export interface CheckInSubmitResponse {
   application: Application;
+}
+
+// ── News section (002-news-section) — DTOs mirrored from data-model.md §3 ──
+
+export interface NewsListItemDTO {
+  _id: string;
+  title: string;
+  summary: string;
+  date: string;
+  sourceUrl: string;
+  isExcerpt: boolean;
+  photoUrl: string;
+  isNewest: boolean;
+}
+
+export interface NewsDetailDTO {
+  _id: string;
+  title: string;
+  summary: string;
+  body: string;
+  date: string;
+  sourceUrl: string;
+  isExcerpt: boolean;
+  photoUrl: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface NewsAdminDTO extends NewsDetailDTO {
+  createdBy: string;
+  duplicateSource: boolean;
+}
+
+export interface NewsFetchWarning {
+  code: NewsFetchWarningCode;
+  message: string;
+}
+
+export interface NewsFetchPreviewDTO {
+  title: string;
+  summary: string;
+  body: string;
+  date: string | null;
+  photo: string | null;
+  sourceUrl: string;
+  isExcerpt: true;
+  warnings: NewsFetchWarning[];
+}
+
+export interface NewsListResponse {
+  news: NewsListItemDTO[];
+  nextCursor: string | null;
+  total: number;
+}
+
+export interface NewsDetailResponse {
+  news: NewsDetailDTO;
+}
+
+export interface NewsAdminResponse {
+  news: NewsAdminDTO;
+}
+
+export interface NewsFetchPreviewResponse {
+  preview: NewsFetchPreviewDTO;
+}
+
+export interface NewsSourceExistsResponse {
+  exists: boolean;
+  existingId?: string;
+}
+
+/** Create payload: `photo` is the new photo's data URL when one was supplied. */
+export interface NewsCreatePayload {
+  title: string;
+  summary: string;
+  body: string;
+  date: string;
+  photo?: string;
+  sourceUrl?: string;
+  isExcerpt?: boolean;
+}
+
+/**
+ * Update payload (PATCH matrix): an unchanged photo is OMITTED entirely and
+ * `photoUrl` is never a field of this payload.
+ */
+export interface NewsUpdatePayload {
+  title?: string;
+  summary?: string;
+  body?: string;
+  date?: string;
+  photo?: string;
+  sourceUrl?: string;
+  isExcerpt?: boolean;
 }
