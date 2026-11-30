@@ -69,7 +69,7 @@ export function NewsCard({ item, variant = 'full', showNewestBadge = true }: New
           {formatDateAr(item.date)}
         </span>
         <h3
-          className={`font-black text-slate-800 motion-safe:transition-colors motion-safe:duration-200 group-hover:text-mnu-gold group-focus-visible:text-mnu-gold ${
+          className={`font-black text-slate-800 ${
             compact ? 'text-sm line-clamp-2' : 'text-base line-clamp-2'
           }`}
         >

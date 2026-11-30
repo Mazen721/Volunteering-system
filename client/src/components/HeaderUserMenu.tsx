@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { ChevronDown, LogOut, UserRound } from 'lucide-react';
 import { AR } from '../constants/ar';
 import { useAuth } from '../context/authContext';
+import { useOutsideDismiss } from '../hooks/useOutsideDismiss';
 import { Avatar } from './Avatar';
 
 interface HeaderUserMenuProps {
@@ -25,6 +26,14 @@ interface HeaderUserMenuProps {
  * to the trigger pushed it off-screen), and on desktop it drops from the
  * trigger anchored at its inline-end so it grows toward the centre of the
  * screen, never outward.
+ *
+ * Outside dismissal runs through useOutsideDismiss (a document-level
+ * pointerdown listener scoped to this component's wrapper): the menu's
+ * first build reused the notifications panel's transparent backdrop
+ * button, which inherits that panel's old bug — inside the header, whose
+ * backdrop-filter makes it the containing block for fixed descendants,
+ * the "full-screen" backdrop only covered the header strip, so clicks on
+ * the page below never closed the menu.
  */
 export function HeaderUserMenu({ variant }: HeaderUserMenuProps) {
   const { user, logout } = useAuth();
@@ -38,6 +47,13 @@ export function HeaderUserMenu({ variant }: HeaderUserMenuProps) {
     const value = typeof next === 'function' ? next(open) : next;
     setOpenAtPath(value ? location.pathname : null);
   };
+
+  // Trigger + menu share this wrapper; any pointer press outside it closes
+  // the menu, presses inside (including on the trigger, whose click
+  // toggles) are left alone.
+  const rootRef = useRef<HTMLDivElement>(null);
+  const closeMenu = useCallback(() => setOpenAtPath(null), []);
+  useOutsideDismiss(rootRef, open, closeMenu);
 
   useEffect(() => {
     if (!open) return;
@@ -73,7 +89,10 @@ export function HeaderUserMenu({ variant }: HeaderUserMenuProps) {
   ) : null;
 
   return (
-    <div className={variant === 'desktop' ? 'relative ms-4 xl:ms-3 min-[1440px]:ms-6' : 'relative ms-2 lg:hidden'}>
+    <div
+      ref={rootRef}
+      className={variant === 'desktop' ? 'relative ms-4 xl:ms-3 min-[1440px]:ms-6' : 'relative ms-2 lg:hidden'}
+    >
       {variant === 'desktop' ? (
         <button
           type="button"
@@ -114,46 +133,37 @@ export function HeaderUserMenu({ variant }: HeaderUserMenuProps) {
       )}
 
       {open && (
-        <>
-          <button
-            type="button"
-            aria-hidden="true"
-            tabIndex={-1}
-            onClick={() => setOpen(false)}
-            className="fixed inset-0 z-40 cursor-default bg-transparent"
-          />
-          <div
-            role="menu"
-            data-testid="user-menu"
-            className="fixed inset-x-3 top-[68px] z-50 overflow-hidden rounded-2xl border border-slate-100 bg-white text-slate-800 shadow-2xl lg:absolute lg:inset-x-auto lg:end-0 lg:top-full lg:mt-2 lg:w-64"
-          >
-            <div className="flex flex-col items-center px-4 pb-4 pt-5 text-center">
-              <Avatar name={user.fullName} photoUrl={user.photoUrl} size={56} />
-              <p className="mt-3 text-sm font-black text-slate-800">{user.fullName}</p>
-              <p className="mt-1 text-[11px] font-bold text-slate-500">{roleLine}</p>
-            </div>
-            <div className="border-t border-slate-100 py-2">
-              <Link
-                role="menuitem"
-                to="/me/profile"
-                onClick={() => setOpen(false)}
-                className="flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-bold text-slate-700 transition hover:bg-slate-50"
-              >
-                <span>{AR.studentPortal.nav.profile}</span>
-                <UserRound aria-hidden="true" className="h-[18px] w-[18px] text-slate-400" />
-              </Link>
-              <button
-                type="button"
-                role="menuitem"
-                onClick={handleLogout}
-                className="flex w-full cursor-pointer items-center justify-center gap-2 px-4 py-2.5 text-sm font-bold text-rose-600 transition hover:bg-rose-50"
-              >
-                <span>{AR.nav.logout}</span>
-                <LogOut aria-hidden="true" className="h-[18px] w-[18px]" />
-              </button>
-            </div>
+        <div
+          role="menu"
+          data-testid="user-menu"
+          className="fixed inset-x-3 top-[68px] z-50 overflow-hidden rounded-2xl border border-slate-100 bg-white text-slate-800 shadow-2xl lg:absolute lg:inset-x-auto lg:end-0 lg:top-full lg:mt-2 lg:w-64"
+        >
+          <div className="flex flex-col items-center px-4 pb-4 pt-5 text-center">
+            <Avatar name={user.fullName} photoUrl={user.photoUrl} size={56} />
+            <p className="mt-3 text-sm font-black text-slate-800">{user.fullName}</p>
+            <p className="mt-1 text-[11px] font-bold text-slate-500">{roleLine}</p>
           </div>
-        </>
+          <div className="border-t border-slate-100 py-2">
+            <Link
+              role="menuitem"
+              to="/me/profile"
+              onClick={() => setOpen(false)}
+              className="flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-bold text-slate-700 transition hover:bg-slate-50"
+            >
+              <span>{AR.studentPortal.nav.profile}</span>
+              <UserRound aria-hidden="true" className="h-[18px] w-[18px] text-slate-400" />
+            </Link>
+            <button
+              type="button"
+              role="menuitem"
+              onClick={handleLogout}
+              className="flex w-full cursor-pointer items-center justify-center gap-2 px-4 py-2.5 text-sm font-bold text-rose-600 transition hover:bg-rose-50"
+            >
+              <span>{AR.nav.logout}</span>
+              <LogOut aria-hidden="true" className="h-[18px] w-[18px]" />
+            </button>
+          </div>
+        </div>
       )}
     </div>
   );

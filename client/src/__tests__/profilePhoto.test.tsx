@@ -505,7 +505,7 @@ describe('Navbar user block (T034)', () => {
   it('closes_the_menu_on_outside_click_and_on_escape', async () => {
     const clicker = userEvent.setup();
     const user = buildUser({ role: 'student' });
-    const { container } = renderAppAt('/news', user);
+    renderAppAt('/news', user);
 
     const triggers = await screen.findAllByRole('button', {
       name: AR.profilePhoto.profileLinkLabel.replace('{name}', user.fullName),
@@ -513,9 +513,11 @@ describe('Navbar user block (T034)', () => {
 
     await clicker.click(triggers[0]);
     expect(await screen.findByRole('menu')).toBeInTheDocument();
-    const backdrop = container.querySelector('button[aria-hidden="true"]');
-    expect(backdrop).not.toBeNull();
-    fireEvent.click(backdrop as HTMLElement);
+    // A press anywhere on the page outside the trigger + menu closes it.
+    // (The menu no longer renders a backdrop button: the old in-header
+    // backdrop only covered the header strip — see useOutsideDismiss.)
+    expect(document.querySelector('button[aria-hidden="true"]')).toBeNull();
+    fireEvent.pointerDown(document.body);
     expect(screen.queryByRole('menu')).toBeNull();
     expect(triggers[0].getAttribute('aria-expanded')).toBe('false');
 
@@ -523,6 +525,29 @@ describe('Navbar user block (T034)', () => {
     expect(await screen.findByRole('menu')).toBeInTheDocument();
     await clicker.keyboard('{Escape}');
     expect(screen.queryByRole('menu')).toBeNull();
+  });
+
+  it('keeps_the_menu_open_on_inside_presses_and_toggles_it_from_the_trigger', async () => {
+    const clicker = userEvent.setup();
+    const user = buildUser({ role: 'student' });
+    renderAppAt('/news', user);
+
+    const triggers = await screen.findAllByRole('button', {
+      name: AR.profilePhoto.profileLinkLabel.replace('{name}', user.fullName),
+    });
+
+    await clicker.click(triggers[0]);
+    const menu = await screen.findByRole('menu');
+    // A press inside the menu (on its identity block, not an action) must
+    // not dismiss it.
+    await clicker.click(within(menu).getByText(user.fullName));
+    expect(screen.getByRole('menu')).toBeInTheDocument();
+    expect(triggers[0].getAttribute('aria-expanded')).toBe('true');
+
+    // The trigger itself still toggles the menu closed.
+    await clicker.click(triggers[0]);
+    expect(screen.queryByRole('menu')).toBeNull();
+    expect(triggers[0].getAttribute('aria-expanded')).toBe('false');
   });
 
   it('logout_lives_only_in_the_menu_and_signs_out_from_there', async () => {
@@ -546,6 +571,32 @@ describe('Navbar user block (T034)', () => {
       expect(window.location.pathname).toBe('/login');
     });
     expect(await screen.findByText(AR.auth.loginTitle)).toBeInTheDocument();
+  });
+
+  it('notifications_panel_dismisses_on_outside_press_but_not_on_inside_press', async () => {
+    const clicker = userEvent.setup();
+    const user = buildUser({ role: 'student' });
+    renderAppAt('/news', user);
+
+    const bell = await screen.findByRole('button', { name: AR.notifications.title });
+    await clicker.click(bell);
+    const panel = await screen.findByTestId('notifications-panel');
+    expect(panel).toBeInTheDocument();
+
+    // A press inside the panel must not dismiss it.
+    await clicker.click(within(panel).getByText(AR.notifications.title));
+    expect(screen.getByTestId('notifications-panel')).toBeInTheDocument();
+
+    // A press anywhere else on the page closes it (document-level handler;
+    // the panel renders no backdrop button of its own any more).
+    fireEvent.pointerDown(document.body);
+    expect(screen.queryByTestId('notifications-panel')).toBeNull();
+
+    // The bell itself still toggles the panel open and closed.
+    await clicker.click(bell);
+    expect(await screen.findByTestId('notifications-panel')).toBeInTheDocument();
+    await clicker.click(bell);
+    expect(screen.queryByTestId('notifications-panel')).toBeNull();
   });
 });
 

@@ -512,7 +512,7 @@ describe('News photo blob mechanism (T047)', () => {
 });
 
 describe('News card hover interaction', () => {
-  it('carries_the_lift_photo_zoom_and_gold_title_treatment_with_focus_parity', async () => {
+  it('carries_the_lift_photo_zoom_and_arrow_nudge_but_no_gold_title', async () => {
     seedItems([buildListItem({ _id: 'news-1' })]);
     setStoredToken(TOKEN);
     render(
@@ -534,10 +534,18 @@ describe('News card hover interaction', () => {
     expect(photo.className).toContain('motion-safe:group-hover:scale-[1.04]');
     expect(photo.className).toContain('motion-safe:group-focus-visible:scale-[1.04]');
     expect(photo.parentElement?.className).toContain('overflow-hidden');
-    // Title takes the gold accent on hover and on focus-visible.
+    // The «اقرأ الخبر» arrow still nudges on hover / focus-visible.
+    const readMore = screen.getByText(AR.news.readMore);
+    const arrow = readMore.querySelector('svg');
+    expect(arrow?.getAttribute('class')).toContain('motion-safe:group-hover:-translate-x-0.5');
+    expect(arrow?.getAttribute('class')).toContain(
+      'motion-safe:group-focus-visible:-translate-x-0.5'
+    );
+    // The title keeps its normal colour: the gold hover/focus accent was
+    // removed on the owner's word — no gold text class on the title at all.
     const title = screen.getByRole('heading', { name: 'خبر تطوعي جديد' });
-    expect(title.className).toContain('group-hover:text-mnu-gold');
-    expect(title.className).toContain('group-focus-visible:text-mnu-gold');
+    expect(title.className).toContain('text-slate-800');
+    expect(title.className).not.toContain('text-mnu-gold');
   });
 });
 

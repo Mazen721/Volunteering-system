@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { Bell } from 'lucide-react';
 import { apiClient } from '../api/client';
 import { AR } from '../constants/ar';
 import { useAuth } from '../context/authContext';
+import { useOutsideDismiss } from '../hooks/useOutsideDismiss';
 import type { AppNotification, NotificationsResponse } from '../types';
 import { formatNumber } from '../utils/format';
 import { NotificationsPanel } from './NotificationsPanel';
@@ -23,6 +24,13 @@ export function NotificationsBell() {
   const [unreadCount, setUnreadCount] = useState(0);
   const [loadFailed, setLoadFailed] = useState(false);
   const [open, setOpen] = useState(false);
+  // Trigger + panel share this wrapper; any pointer press outside it closes
+  // the panel (see useOutsideDismiss — the old in-header backdrop button
+  // only covered the header strip, because the header's backdrop-filter
+  // makes it the containing block for fixed descendants).
+  const rootRef = useRef<HTMLDivElement>(null);
+  const closePanel = useCallback(() => setOpen(false), []);
+  useOutsideDismiss(rootRef, open, closePanel);
 
   const isStudent = user?.role === 'student';
 
@@ -70,7 +78,7 @@ export function NotificationsBell() {
   }
 
   return (
-    <div className="relative">
+    <div className="relative" ref={rootRef}>
       <button
         type="button"
         onClick={handleToggle}
@@ -89,7 +97,7 @@ export function NotificationsBell() {
         <NotificationsPanel
           notifications={notifications}
           loadFailed={loadFailed}
-          onClose={() => setOpen(false)}
+          onClose={closePanel}
         />
       )}
     </div>

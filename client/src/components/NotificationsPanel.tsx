@@ -20,55 +20,52 @@ interface NotificationsPanelProps {
  * `end-0` anchor grew it past the start edge). On desktop it drops from the
  * bell, anchored at the bell's inline-start so it grows toward the centre
  * of the screen, never outward.
+ *
+ * Dismissal on outside interaction is the bell's job (useOutsideDismiss):
+ * this panel used to render its own `fixed inset-0` backdrop button, but
+ * the header's backdrop-filter makes the header the containing block for
+ * fixed descendants, so that backdrop only covered the header strip and
+ * clicks on the page below never closed the panel.
  */
 export function NotificationsPanel({ notifications, loadFailed, onClose }: NotificationsPanelProps) {
   return (
-    <>
-      <button
-        type="button"
-        aria-hidden="true"
-        tabIndex={-1}
-        onClick={onClose}
-        className="fixed inset-0 z-40 cursor-default bg-transparent"
-      />
-      <div
-        data-testid="notifications-panel"
-        className="fixed inset-x-3 top-[68px] z-50 overflow-hidden rounded-2xl border border-slate-100 bg-white text-slate-800 shadow-2xl lg:absolute lg:inset-x-auto lg:start-0 lg:top-full lg:mt-2 lg:w-80"
-      >
-        <p className="px-4 py-3 text-xs font-black border-b border-slate-100">
-          {AR.notifications.title}
+    <div
+      data-testid="notifications-panel"
+      className="fixed inset-x-3 top-[68px] z-50 overflow-hidden rounded-2xl border border-slate-100 bg-white text-slate-800 shadow-2xl lg:absolute lg:inset-x-auto lg:start-0 lg:top-full lg:mt-2 lg:w-80"
+    >
+      <p className="px-4 py-3 text-xs font-black border-b border-slate-100">
+        {AR.notifications.title}
+      </p>
+      {loadFailed ? (
+        <p className="px-4 py-6 text-center text-[11px] font-bold text-rose-500">
+          {AR.notifications.loadError}
         </p>
-        {loadFailed ? (
-          <p className="px-4 py-6 text-center text-[11px] font-bold text-rose-500">
-            {AR.notifications.loadError}
-          </p>
-        ) : notifications.length === 0 ? (
-          <p className="px-4 py-6 text-center text-[11px] font-bold text-slate-500">
-            {AR.notifications.empty}
-          </p>
-        ) : (
-          <ul className="max-h-96 overflow-y-auto divide-y divide-slate-100">
-            {notifications.map((notification) => (
-              <li key={notification._id}>
-                {notification.link ? (
-                  <Link
-                    to={notification.link}
-                    onClick={onClose}
-                    className="block px-4 py-3 hover:bg-slate-50 transition"
-                  >
-                    <NotificationBody notification={notification} />
-                  </Link>
-                ) : (
-                  <div className="px-4 py-3">
-                    <NotificationBody notification={notification} />
-                  </div>
-                )}
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
-    </>
+      ) : notifications.length === 0 ? (
+        <p className="px-4 py-6 text-center text-[11px] font-bold text-slate-500">
+          {AR.notifications.empty}
+        </p>
+      ) : (
+        <ul className="max-h-96 overflow-y-auto divide-y divide-slate-100">
+          {notifications.map((notification) => (
+            <li key={notification._id}>
+              {notification.link ? (
+                <Link
+                  to={notification.link}
+                  onClick={onClose}
+                  className="block px-4 py-3 hover:bg-slate-50 transition"
+                >
+                  <NotificationBody notification={notification} />
+                </Link>
+              ) : (
+                <div className="px-4 py-3">
+                  <NotificationBody notification={notification} />
+                </div>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
   );
 }
 
