@@ -33,6 +33,10 @@ function buildUser(role: 'admin' | 'student', id = `${role}-user`): AuthUser {
     registration: null,
     rejectionReason: null,
     lastLoginAt: null,
+    photoUrl: null,
+    hasPhoto: false,
+    photoVersion: 0,
+    photoRemovedNoticeAt: null,
   };
 }
 

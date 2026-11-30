@@ -60,6 +60,10 @@ function normalizeAuthUser(payload: AuthPayload): AuthUser | null {
       registration: null,
       rejectionReason: null,
       lastLoginAt: null,
+      photoUrl: null,
+      hasPhoto: false,
+      photoVersion: 0,
+      photoRemovedNoticeAt: null,
     };
   }
   return null;
@@ -189,6 +193,12 @@ export function AuthProvider({ children }: AuthProviderProps) {
     []
   );
 
+  const applyUser = useCallback((nextUser: AuthUser) => {
+    setUser(nextUser);
+    setSessionError('');
+    setStatus('authenticated');
+  }, []);
+
   const value = useMemo(() => {
     const admin = user?.role === 'admin' ? { id: user.id, email: user.email } : null;
     return {
@@ -200,10 +210,22 @@ export function AuthProvider({ children }: AuthProviderProps) {
       loginDemo,
       register,
       updateProfile,
+      applyUser,
       logout,
       retrySession,
     };
-  }, [user, status, sessionError, login, loginDemo, register, updateProfile, logout, retrySession]);
+  }, [
+    user,
+    status,
+    sessionError,
+    login,
+    loginDemo,
+    register,
+    updateProfile,
+    applyUser,
+    logout,
+    retrySession,
+  ]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

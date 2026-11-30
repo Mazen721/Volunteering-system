@@ -275,3 +275,32 @@ export const NEWS_FETCH_DEDUP_TTL_MS = 300_000;
 
 /** Maximum accepted length of a submitted fetch/source URL. */
 export const NEWS_URL_MAX_LENGTH = 2_048;
+
+/**
+ * Profile photo («الصورة الشخصية») constants (specs/003-profile-photo,
+ * data-model §1, research §2/§4). The input safety caps (8192px / 40MP /
+ * 100 frames) and the JPEG quality are shared with news via the extracted
+ * image core — they are NOT redefined here.
+ */
+
+/** Max length of the uploaded cropped-canvas data URL (request-schema cap). */
+export const PHOTO_UPLOAD_MAX_LENGTH = 300_000;
+
+/** Max length of the stored avatar data URL on the User record. */
+export const PHOTO_STORED_MAX_LENGTH = 200_000;
+
+/** Stored avatars are normalised to this square dimension (px). */
+export const PHOTO_TARGET_DIMENSION = 256;
+
+/** Per-user upload rate limit (uploads/hour) for PUT /api/auth/me/photo. */
+export const PHOTO_UPLOAD_RATE_PER_USER = 10;
+
+/** Per-user read rate limit (reads/hour) for GET /api/users/:id/photo. */
+export const PHOTO_READ_RATE_PER_USER = 600;
+
+/** Distinct photos read per user per day that triggers the bulk-read alert. */
+export const PHOTO_READ_BULK_ALERT_THRESHOLD = 200;
+
+/** Accepted declared formats for a profile-photo upload data URL. */
+export const PHOTO_DATA_URL_PATTERN =
+  /^data:image\/(jpeg|png|webp|gif);base64,[A-Za-z0-9+/]+={0,2}$/;

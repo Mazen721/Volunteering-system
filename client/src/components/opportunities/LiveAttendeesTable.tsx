@@ -1,5 +1,6 @@
 import { CheckCircle2, RefreshCw, UserCheck, UserX } from 'lucide-react';
 import { AR } from '../../constants/ar';
+import { Avatar } from '../Avatar';
 import type { Application, LiveCounters, VolunteerBase } from '../../types';
 import { formatDateTimeAr, formatNumber } from '../../utils/format';
 
@@ -101,7 +102,16 @@ export function LiveAttendeesTable({
                   return (
                     <tr key={application._id} className="hover:bg-slate-50/80 transition">
                       <td className="p-3.5 font-black text-slate-800 whitespace-nowrap">
-                        {volunteer?.fullName ?? AR.opportunities.live.unknownVolunteer}
+                        <span className="inline-flex items-center gap-2.5">
+                          <Avatar
+                            name={volunteer?.fullName ?? AR.opportunities.live.unknownVolunteer}
+                            photoUrl={application.userPhotoUrl ?? null}
+                            size={32}
+                          />
+                          <span>
+                            {volunteer?.fullName ?? AR.opportunities.live.unknownVolunteer}
+                          </span>
+                        </span>
                       </td>
                       <td className="p-3.5 font-mono text-slate-600 whitespace-nowrap">
                         {volunteer?.volunteerId ?? '—'}

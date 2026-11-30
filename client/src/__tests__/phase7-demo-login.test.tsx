@@ -26,6 +26,10 @@ function buildAuthUser(overrides: Partial<AuthUser> = {}): AuthUser {
     registration: null,
     rejectionReason: null,
     lastLoginAt: null,
+    photoUrl: null,
+    hasPhoto: false,
+    photoVersion: 0,
+    photoRemovedNoticeAt: null,
     ...overrides,
   };
 }

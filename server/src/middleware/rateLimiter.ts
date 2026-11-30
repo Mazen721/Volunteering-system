@@ -1,5 +1,11 @@
 import type { Request, RequestHandler } from 'express';
+import mongoose from 'mongoose';
 import rateLimit, { ipKeyGenerator } from 'express-rate-limit';
+import {
+  PHOTO_READ_RATE_PER_USER,
+  PHOTO_UPLOAD_RATE_PER_USER,
+} from '../constants/enums.js';
+import { ProfilePhotoAuditRecord } from '../models/ProfilePhotoAuditRecord.js';
 
 export interface RateLimitWindowConfig {
   windowMs: number;
@@ -14,6 +20,8 @@ export interface RateLimiterOverrides {
   global?: Partial<RateLimitWindowConfig>;
   excelImport?: Partial<RateLimitWindowConfig>;
   report?: Partial<RateLimitWindowConfig>;
+  photoUpload?: Partial<RateLimitWindowConfig>;
+  photoRead?: Partial<RateLimitWindowConfig>;
 }
 
 export interface AppRateLimiters {
@@ -23,6 +31,8 @@ export interface AppRateLimiters {
   global: RequestHandler;
   excelImport: RequestHandler;
   report: RequestHandler;
+  photoUpload: RequestHandler;
+  photoRead: RequestHandler;
 }
 
 const DEFAULT_LOGIN_CONFIG: RateLimitWindowConfig = {
@@ -70,6 +80,24 @@ const DEFAULT_REPORT_CONFIG: RateLimitWindowConfig = {
   windowMs: 15 * 60 * 1000,
   limit: 120,
 };
+
+// Profile-photo limiters (003, T012): per authenticated user, not per IP —
+// a campus NAT address fronts hundreds of students.
+const DEFAULT_PHOTO_UPLOAD_CONFIG: RateLimitWindowConfig = {
+  windowMs: 3_600_000,
+  limit: PHOTO_UPLOAD_RATE_PER_USER,
+};
+
+const DEFAULT_PHOTO_READ_CONFIG: RateLimitWindowConfig = {
+  windowMs: 3_600_000,
+  limit: PHOTO_READ_RATE_PER_USER,
+};
+
+const PHOTO_RATE_LIMIT_MESSAGE = 'محاولات كثيرة — حاول مرة أخرى لاحقاً';
+
+function photoUserKey(req: Request): string {
+  return req.user?.id ?? ipKeyGenerator(req.ip ?? '');
+}
 
 function envGlobalLimit(): number | undefined {
   const raw = Number(process.env.RATE_LIMIT_GLOBAL_MAX);
@@ -165,5 +193,39 @@ export function createAppRateLimiters(overrides: RateLimiterOverrides = {}): App
       overrides.report,
       'تم تجاوز الحد المسموح به لطلبات التقارير، يرجى الانتظار والمحاولة لاحقاً'
     ),
+    // Built with rateLimit() directly (not buildRateLimiter) because a trip
+    // must also write a rate_limited audit record (003, M9). Model-only
+    // import — no service imports here, to avoid cycles.
+    photoUpload: rateLimit({
+      windowMs: overrides.photoUpload?.windowMs ?? DEFAULT_PHOTO_UPLOAD_CONFIG.windowMs,
+      limit: overrides.photoUpload?.limit ?? DEFAULT_PHOTO_UPLOAD_CONFIG.limit,
+      standardHeaders: 'draft-8',
+      legacyHeaders: false,
+      statusCode: 429,
+      keyGenerator: photoUserKey,
+      handler: (req, res) => {
+        if (req.user) {
+          void ProfilePhotoAuditRecord.create({
+            actor: {
+              userId: new mongoose.Types.ObjectId(req.user.id),
+              role: req.user.role,
+            },
+            action: 'set_photo',
+            targetUserId: new mongoose.Types.ObjectId(req.user.id),
+            result: 'rate_limited',
+          }).catch(() => undefined);
+        }
+        res.status(429).json({ message: PHOTO_RATE_LIMIT_MESSAGE });
+      },
+    }),
+    photoRead: rateLimit({
+      windowMs: overrides.photoRead?.windowMs ?? DEFAULT_PHOTO_READ_CONFIG.windowMs,
+      limit: overrides.photoRead?.limit ?? DEFAULT_PHOTO_READ_CONFIG.limit,
+      standardHeaders: 'draft-8',
+      legacyHeaders: false,
+      statusCode: 429,
+      message: { message: PHOTO_RATE_LIMIT_MESSAGE },
+      keyGenerator: photoUserKey,
+    }),
   };
 }

@@ -1,9 +1,12 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Award, FolderOpen, IdCard, KeyRound, Lock, Pencil, Trash2 } from 'lucide-react';
+import { Award, FolderOpen, KeyRound, Lock, Pencil, Trash2 } from 'lucide-react';
 import { AR } from '../../constants/ar';
 import type { Volunteer } from '../../types';
 import { formatNumber } from '../../utils/format';
+import { Avatar } from '../Avatar';
 import { CategoryBadge, EligibilityBadge } from '../badges/StatusBadge';
+import { ModerateRemovePhotoButton } from '../profile/ModerateRemovePhoto';
 
 function TableSkeletonRows() {
   return (
@@ -21,26 +24,43 @@ function TableSkeletonRows() {
 
 interface VolunteerRowProps {
   volunteer: Volunteer;
+  photoRemoved: boolean;
   onEdit: (volunteer: Volunteer) => void;
   onDelete: (volunteer: Volunteer) => void;
   onResetPassword?: (volunteer: Volunteer) => void;
+  onPhotoRemoved: (volunteer: Volunteer) => void;
+  onPhotoConflict: (volunteer: Volunteer) => void;
 }
 
-function VolunteerRow({ volunteer, onEdit, onDelete, onResetPassword }: VolunteerRowProps) {
+function VolunteerRow({
+  volunteer,
+  photoRemoved,
+  onEdit,
+  onDelete,
+  onResetPassword,
+  onPhotoRemoved,
+  onPhotoConflict,
+}: VolunteerRowProps) {
   const activityWord =
     volunteer.totalActivities === 1 ? AR.common.activitySingular : AR.common.activityPlural;
+  // After a moderation removal this row renders initials immediately, without
+  // waiting for the parent refetch (T051).
+  const hasPhoto = !photoRemoved && Boolean(volunteer.hasPhoto);
+  const photoUrl = photoRemoved ? null : (volunteer.photoUrl ?? null);
 
   return (
     <tr className="hover:bg-slate-50/80 transition">
       <td className="p-4 font-bold text-slate-600 whitespace-nowrap">{volunteer.volunteerId}</td>
       <td className="p-4 font-bold text-slate-800">
-        <Link
-          to={`/volunteers/${encodeURIComponent(volunteer.volunteerId)}`}
-          className="inline-flex items-center gap-2 hover:text-mnu-500 transition font-black"
-        >
-          <IdCard className="w-4 h-4 text-amber-500 shrink-0" />
-          <span>{volunteer.fullName}</span>
-        </Link>
+        <span className="inline-flex items-center gap-2.5">
+          <Avatar name={volunteer.fullName} photoUrl={photoUrl} size={32} />
+          <Link
+            to={`/volunteers/${encodeURIComponent(volunteer.volunteerId)}`}
+            className="hover:text-mnu-500 transition font-black"
+          >
+            <span>{volunteer.fullName}</span>
+          </Link>
+        </span>
       </td>
       <td className="p-4 whitespace-nowrap">
         <CategoryBadge category={volunteer.category} label={volunteer.categoryLabel} />
@@ -90,6 +110,15 @@ function VolunteerRow({ volunteer, onEdit, onDelete, onResetPassword }: Voluntee
             </button>
           )}
 
+          <ModerateRemovePhotoButton
+            userId={volunteer.linkedUserId}
+            fullName={volunteer.fullName}
+            hasPhoto={hasPhoto}
+            photoVersion={volunteer.photoVersion ?? 0}
+            onRemoved={() => onPhotoRemoved(volunteer)}
+            onConflict={() => onPhotoConflict(volunteer)}
+          />
+
           <button
             type="button"
             aria-label={`${AR.common.edit} ${volunteer.fullName}`}
@@ -123,6 +152,8 @@ interface VolunteersTableProps {
   onEdit: (volunteer: Volunteer) => void;
   onDelete: (volunteer: Volunteer) => void;
   onResetPassword?: (volunteer: Volunteer) => void;
+  /** Notified after a moderation removal/conflict so the parent can refetch. */
+  onPhotoModerated?: () => void;
 }
 
 /**
@@ -138,7 +169,13 @@ export function VolunteersTable({
   onEdit,
   onDelete,
   onResetPassword,
+  onPhotoModerated,
 }: VolunteersTableProps) {
+  // volunteerId → the photoVersion that was removed. The override applies
+  // only while the row still carries that version; a refetched row (removal
+  // bumped the version, or the user uploaded again) renders from its DTO.
+  const [removedPhotoVersions, setRemovedPhotoVersions] = useState<Record<string, number>>({});
+
   return (
     <div className="space-y-4">
       <div className="overflow-x-auto rounded-2xl border border-slate-100 bg-white/50">
@@ -177,9 +214,21 @@ export function VolunteersTable({
                 <VolunteerRow
                   key={volunteer.volunteerId}
                   volunteer={volunteer}
+                  photoRemoved={
+                    removedPhotoVersions[volunteer.volunteerId] ===
+                    (volunteer.photoVersion ?? 0)
+                  }
                   onEdit={onEdit}
                   onDelete={onDelete}
                   onResetPassword={onResetPassword}
+                  onPhotoRemoved={(removed) => {
+                    setRemovedPhotoVersions((previous) => ({
+                      ...previous,
+                      [removed.volunteerId]: removed.photoVersion ?? 0,
+                    }));
+                    onPhotoModerated?.();
+                  }}
+                  onPhotoConflict={() => onPhotoModerated?.()}
                 />
               ))}
             </tbody>

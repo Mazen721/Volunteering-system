@@ -12,8 +12,10 @@ import {
   UserPen,
 } from 'lucide-react';
 import { apiClient, extractApiErrorMessage } from '../api/client';
+import { Avatar } from '../components/Avatar';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { Navbar } from '../components/Navbar';
+import { ModerateRemovePhotoButton } from '../components/profile/ModerateRemovePhoto';
 import { CategoryBadge, EligibilityBadge } from '../components/badges/StatusBadge';
 import { ActivityModal } from '../components/modals/ActivityModal';
 import type { ResetPasswordTarget } from '../components/modals/ResetPasswordModal';
@@ -141,6 +143,11 @@ export function VolunteerProfilePage() {
               <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-slate-100 pb-5">
                 <div className="space-y-2">
                   <div className="flex flex-wrap items-center gap-2.5">
+                    <Avatar
+                      name={volunteer.fullName}
+                      photoUrl={volunteer.photoUrl ?? null}
+                      size={56}
+                    />
                     <h2 className="text-xl sm:text-2xl font-black text-slate-800">
                       {volunteer.fullName}
                     </h2>
@@ -192,6 +199,15 @@ export function VolunteerProfilePage() {
                       <span>{AR.volunteers.resetPassword}</span>
                     </button>
                   )}
+
+                  <ModerateRemovePhotoButton
+                    userId={volunteer.linkedUserId}
+                    fullName={volunteer.fullName}
+                    hasPhoto={Boolean(volunteer.hasPhoto)}
+                    photoVersion={volunteer.photoVersion ?? 0}
+                    onRemoved={() => void reloadProfile()}
+                    onConflict={() => void reloadProfile()}
+                  />
 
                   {volunteer.eligible ? (
                     <Link

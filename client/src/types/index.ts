@@ -37,6 +37,10 @@ export interface AuthUser {
   registration: RegistrationSnapshot | null;
   rejectionReason: string | null;
   lastLoginAt: string | null;
+  photoUrl: string | null;
+  hasPhoto: boolean;
+  photoVersion: number;
+  photoRemovedNoticeAt: string | null;
 }
 
 export type AuthStatus = 'checking' | 'authenticated' | 'unauthenticated' | 'network_error';
@@ -107,6 +111,7 @@ export interface AuthContextValue {
   loginDemo: (account: DemoAccount) => Promise<AuthUser>;
   register: (payload: RegisterPayload) => Promise<AuthUser>;
   updateProfile: (payload: UpdateProfilePayload) => Promise<AuthUser>;
+  applyUser: (user: AuthUser) => void;
   logout: () => void;
   retrySession: () => Promise<void>;
 }
@@ -270,6 +275,9 @@ export interface Volunteer extends VolunteerBase {
   remainingHours: number;
   eligible: boolean;
   linkedUserId?: string | null;
+  photoUrl?: string | null;
+  hasPhoto?: boolean;
+  photoVersion?: number;
 }
 
 export interface VolunteerInput {
@@ -588,6 +596,9 @@ export interface Application {
   updatedAt: string;
   /** Live payload only: the volunteer's total absences on ended opportunities. */
   absenceCount?: number;
+  userPhotoUrl?: string | null;
+  userHasPhoto?: boolean;
+  userPhotoVersion?: number;
 }
 
 export interface OpportunityListResponse {

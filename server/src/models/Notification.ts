@@ -1,6 +1,6 @@
 import mongoose from 'mongoose';
 
-export type NotificationType = 'absence_warning';
+export type NotificationType = 'absence_warning' | 'profile_photo_removed';
 
 export interface NotificationDoc {
   user: mongoose.Types.ObjectId;
@@ -29,7 +29,10 @@ const notificationSchema = new mongoose.Schema<NotificationDoc>(
     },
     type: {
       type: String,
-      enum: { values: ['absence_warning'], message: 'نوع الإشعار غير صالح' },
+      enum: {
+        values: ['absence_warning', 'profile_photo_removed'],
+        message: 'نوع الإشعار غير صالح',
+      },
       required: [true, 'نوع الإشعار مطلوب'],
     },
     title: {

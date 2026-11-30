@@ -166,6 +166,25 @@ const mswServer = setupServer(
       return HttpResponse.json({
         token: TEST_TOKEN,
         admin: { id: 'admin-1', email: 'admin@mnu.edu.eg' },
+        // The real API also returns the full user object (003: the header
+        // renders this name — the compat-only shape would show the email).
+        user: {
+          id: 'admin-1',
+          email: 'admin@mnu.edu.eg',
+          fullName: 'مسؤول النظام',
+          role: 'admin',
+          status: 'active',
+          faculty: null,
+          volunteer: null,
+          interests: [],
+          registration: null,
+          rejectionReason: null,
+          lastLoginAt: null,
+          photoUrl: null,
+          hasPhoto: false,
+          photoVersion: 0,
+          photoRemovedNoticeAt: null,
+        },
       });
     }
     return HttpResponse.json({ message: 'بيانات الدخول غير صحيحة' }, { status: 401 });
@@ -174,7 +193,26 @@ const mswServer = setupServer(
   http.get(`${API_BASE}/auth/me`, ({ request }) => {
     const authHeader = request.headers.get('authorization');
     if (authHeader === `Bearer ${TEST_TOKEN}`) {
-      return HttpResponse.json({ admin: { id: 'admin-1', email: 'admin@mnu.edu.eg' } });
+      return HttpResponse.json({
+        admin: { id: 'admin-1', email: 'admin@mnu.edu.eg' },
+        user: {
+          id: 'admin-1',
+          email: 'admin@mnu.edu.eg',
+          fullName: 'مسؤول النظام',
+          role: 'admin',
+          status: 'active',
+          faculty: null,
+          volunteer: null,
+          interests: [],
+          registration: null,
+          rejectionReason: null,
+          lastLoginAt: null,
+          photoUrl: null,
+          hasPhoto: false,
+          photoVersion: 0,
+          photoRemovedNoticeAt: null,
+        },
+      });
     }
     return HttpResponse.json({ message: 'جلسة الدخول غير صالحة أو منتهية' }, { status: 401 });
   }),

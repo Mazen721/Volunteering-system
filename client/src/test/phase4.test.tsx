@@ -128,7 +128,28 @@ const mswServer = setupServer(
     return HttpResponse.json({ registrations: [] });
   }),
   http.get(`${API_BASE}/auth/me`, () =>
-    HttpResponse.json({ admin: { id: 'admin-1', email: 'admin@mnu.edu.eg' } })
+    HttpResponse.json({
+      admin: { id: 'admin-1', email: 'admin@mnu.edu.eg' },
+      // The real API also returns the full user object (003: the header
+      // renders this name — the compat-only shape would show the email).
+      user: {
+        id: 'admin-1',
+        email: 'admin@mnu.edu.eg',
+        fullName: 'مسؤول النظام',
+        role: 'admin',
+        status: 'active',
+        faculty: null,
+        volunteer: null,
+        interests: [],
+        registration: null,
+        rejectionReason: null,
+        lastLoginAt: null,
+        photoUrl: null,
+        hasPhoto: false,
+        photoVersion: 0,
+        photoRemovedNoticeAt: null,
+      },
+    })
   ),
 
   http.get(`${API_BASE}/volunteers`, ({ request }) => {

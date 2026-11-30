@@ -10,7 +10,9 @@ import {
   UserPlus,
 } from 'lucide-react';
 import { apiClient, extractApiErrorMessage } from '../api/client';
+import { Avatar } from '../components/Avatar';
 import { Navbar } from '../components/Navbar';
+import { ModerateRemovePhotoButton } from '../components/profile/ModerateRemovePhoto';
 import { CreateDeanModal } from '../components/modals/CreateDeanModal';
 import type { ResetPasswordTarget } from '../components/modals/ResetPasswordModal';
 import { ResetPasswordModal } from '../components/modals/ResetPasswordModal';
@@ -238,7 +240,14 @@ export function DeansPage() {
                     return (
                       <tr key={dean.id} className="hover:bg-slate-50/80 transition">
                         <td className="p-4 font-black text-slate-800 whitespace-nowrap">
-                          {dean.fullName}
+                          <span className="inline-flex items-center gap-2.5">
+                            <Avatar
+                              name={dean.fullName}
+                              photoUrl={dean.photoUrl ?? null}
+                              size={32}
+                            />
+                            <span>{dean.fullName}</span>
+                          </span>
                         </td>
                         <td className="p-4 text-slate-600 whitespace-nowrap">{dean.email}</td>
                         <td className="p-4 text-slate-700 whitespace-nowrap">{dean.faculty}</td>
@@ -287,6 +296,27 @@ export function DeansPage() {
                               <KeyRound className="w-3.5 h-3.5" />
                               <span>{AR.deans.resetPasswordBtn}</span>
                             </button>
+                            <ModerateRemovePhotoButton
+                              userId={dean.id}
+                              fullName={dean.fullName}
+                              hasPhoto={Boolean(dean.hasPhoto)}
+                              photoVersion={dean.photoVersion ?? 0}
+                              onRemoved={() =>
+                                setDeans((previous) =>
+                                  previous.map((entry) =>
+                                    entry.id === dean.id
+                                      ? {
+                                          ...entry,
+                                          hasPhoto: false,
+                                          photoUrl: null,
+                                          photoVersion: entry.photoVersion + 1,
+                                        }
+                                      : entry
+                                  )
+                                )
+                              }
+                              onConflict={() => void loadDeans(facultyFilter)}
+                            />
                           </div>
                         </td>
                       </tr>

@@ -1,15 +1,12 @@
 import { createHash } from 'node:crypto';
 import mongoose from 'mongoose';
-import sharp from 'sharp';
-import type { Metadata as SharpMetadata } from 'sharp';
 import {
   NEWS_IMAGE_JPEG_QUALITY,
-  NEWS_IMAGE_MAX_DIMENSION,
-  NEWS_IMAGE_MAX_FRAMES,
-  NEWS_IMAGE_MAX_PIXELS,
   NEWS_IMAGE_TARGET_MAX_DIMENSION,
   NEWS_PHOTO_MAX_LENGTH,
 } from '../constants/enums.js';
+import type { ImagePipelineMessages } from './image.service.js';
+import { decodeAndVerifyImage, encodeJpegDataUrl } from './image.service.js';
 import { NewsItem } from '../models/NewsItem.js';
 import type { NewsItemLean, NewsItemLeanWithoutPhoto } from '../models/NewsItem.js';
 import { NewsAuditRecord } from '../models/NewsAuditRecord.js';
@@ -144,57 +141,32 @@ export async function checkSourceExists(
  * NEWS_IMAGE_JPEG_QUALITY (the re-encode strips EXIF). Returns the stored
  * data URL; rejects with an Arabic AppError 400 on any failure.
  */
+const NEWS_IMAGE_MESSAGES: ImagePipelineMessages = {
+  unsupportedFormat: 'صورة الخبر يجب أن تكون صورة بصيغة مدعومة (jpeg أو png أو webp)',
+  emptyData: 'صورة الخبر غير صالحة',
+  undecodable: 'صورة الخبر غير صالحة أو تالفة',
+  formatMismatch: 'نوع الصورة لا يطابق محتواها الفعلي',
+  dimensionsTooLarge: 'أبعاد الصورة تتجاوز الحد المسموح به',
+  pixelsTooLarge: 'حجم الصورة بالبكسل يتجاوز الحد المسموح به',
+  framesTooLarge: 'عدد إطارات الصورة يتجاوز الحد المسموح به',
+  storedTooLarge: 'صورة الخبر أكبر من الحد المسموح به (1 ميجابايت)',
+};
+
 export async function processNewsPhoto(dataUrl: string): Promise<string> {
-  const match = /^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/]+={0,2})$/.exec(dataUrl);
-  if (!match) {
-    throw new AppError(400, 'صورة الخبر يجب أن تكون صورة بصيغة مدعومة (jpeg أو png أو webp)');
-  }
-  const declaredFormat = match[1] ?? '';
-  const buffer = Buffer.from(match[2] ?? '', 'base64');
-  if (buffer.length === 0) {
-    throw new AppError(400, 'صورة الخبر غير صالحة');
-  }
-
-  let metadata: SharpMetadata;
-  try {
-    metadata = await sharp(buffer).metadata();
-  } catch {
-    throw new AppError(400, 'صورة الخبر غير صالحة أو تالفة');
-  }
-  if (!metadata.format || metadata.format !== declaredFormat) {
-    throw new AppError(400, 'نوع الصورة لا يطابق محتواها الفعلي');
-  }
-  if (!metadata.width || !metadata.height) {
-    throw new AppError(400, 'صورة الخبر غير صالحة أو تالفة');
-  }
-  if (metadata.width > NEWS_IMAGE_MAX_DIMENSION || metadata.height > NEWS_IMAGE_MAX_DIMENSION) {
-    throw new AppError(400, 'أبعاد الصورة تتجاوز الحد المسموح به');
-  }
-  if (metadata.width * metadata.height > NEWS_IMAGE_MAX_PIXELS) {
-    throw new AppError(400, 'حجم الصورة بالبكسل يتجاوز الحد المسموح به');
-  }
-  if ((metadata.pages ?? 1) > NEWS_IMAGE_MAX_FRAMES) {
-    throw new AppError(400, 'عدد إطارات الصورة يتجاوز الحد المسموح به');
-  }
-
-  let encoded: Buffer;
-  try {
-    encoded = await sharp(buffer)
-      .resize(NEWS_IMAGE_TARGET_MAX_DIMENSION, NEWS_IMAGE_TARGET_MAX_DIMENSION, {
+  const { buffer } = await decodeAndVerifyImage(dataUrl, {
+    declaredFormats: ['jpeg', 'png', 'webp'],
+    messages: NEWS_IMAGE_MESSAGES,
+  });
+  return encodeJpegDataUrl(buffer, {
+    transform: (pipeline) =>
+      pipeline.resize(NEWS_IMAGE_TARGET_MAX_DIMENSION, NEWS_IMAGE_TARGET_MAX_DIMENSION, {
         fit: 'inside',
         withoutEnlargement: true,
-      })
-      .jpeg({ quality: NEWS_IMAGE_JPEG_QUALITY })
-      .toBuffer();
-  } catch {
-    throw new AppError(400, 'صورة الخبر غير صالحة أو تالفة');
-  }
-
-  const stored = `data:image/jpeg;base64,${encoded.toString('base64')}`;
-  if (stored.length > NEWS_PHOTO_MAX_LENGTH) {
-    throw new AppError(400, 'صورة الخبر أكبر من الحد المسموح به (1 ميجابايت)');
-  }
-  return stored;
+      }),
+    quality: NEWS_IMAGE_JPEG_QUALITY,
+    maxLength: NEWS_PHOTO_MAX_LENGTH,
+    messages: NEWS_IMAGE_MESSAGES,
+  });
 }
 
 /**

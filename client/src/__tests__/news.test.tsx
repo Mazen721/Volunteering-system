@@ -53,6 +53,10 @@ function buildUser(overrides: Partial<AuthUser> = {}): AuthUser {
     },
     rejectionReason: null,
     lastLoginAt: null,
+    photoUrl: null,
+    hasPhoto: false,
+    photoVersion: 0,
+    photoRemovedNoticeAt: null,
     ...overrides,
   };
 }
@@ -457,17 +461,17 @@ describe('News photo blob mechanism (T047)', () => {
     expect(revokedObjectUrls).toContain(firstUrl);
   });
 
-  it('evicts_the_least_recently_used_entry_beyond_50_and_revokes_its_url', async () => {
+  it('evicts_the_least_recently_used_entry_beyond_150_and_revokes_its_url', async () => {
     setStoredToken(TOKEN);
     const urls: string[] = [];
-    for (let index = 1; index <= 51; index += 1) {
+    for (let index = 1; index <= 151; index += 1) {
       photoEtagById.set(`evict-${index}`, `"etag-evict-${index}"`);
       const url = await loadNewsPhotoObjectUrl(`/api/news/evict-${index}/photo`);
       expect(url).toMatch(/^blob:mock-/);
       urls.push(url as string);
     }
     expect(revokedObjectUrls).toContain(urls[0]);
-    expect(revokedObjectUrls).not.toContain(urls[50]);
+    expect(revokedObjectUrls).not.toContain(urls[150]);
   });
 
   it('loads_the_detail_page_photo_through_the_same_blob_cache', async () => {

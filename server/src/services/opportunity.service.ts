@@ -21,6 +21,8 @@ import { User } from '../models/User.js';
 import type { CategoryCounts, OpportunityLean } from '../models/Opportunity.js';
 import { Opportunity, createEmptyCategoryCounts, hasPositiveSlot } from '../models/Opportunity.js';
 import type { PublicUser } from './auth.service.js';
+import type { ApplicantPhotoStamp } from './profilePhoto.service.js';
+import { attachApplicantPhotos } from './profilePhoto.service.js';
 import type { OpportunityInput, OpportunityUpdateInput } from '../validators/opportunity.schema.js';
 import { applicationListQuerySchema } from '../validators/application.schema.js';
 import { evaluateOpportunityPhase, isCheckInWindowOpen } from '../utils/cairoTime.js';
@@ -62,7 +64,7 @@ export interface OpportunityListResult {
 }
 
 export interface OpportunityApplicantsResult {
-  applications: ApplicationWithVolunteerLean[];
+  applications: (ApplicationWithVolunteerLean & ApplicantPhotoStamp)[];
   readOnly: boolean;
 }
 
@@ -788,7 +790,8 @@ export async function listOpportunityApplicants(
     .populate('volunteer')
     .lean<ApplicationWithVolunteerLean[]>();
 
-  return { applications, readOnly };
+  const stamped = await attachApplicantPhotos(applications);
+  return { applications: stamped, readOnly };
 }
 
 /**

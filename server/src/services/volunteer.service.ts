@@ -32,6 +32,9 @@ export interface VolunteerListQuery {
 export interface VolunteerWithLabel extends VolunteerStatsRow {
   categoryLabel: string;
   linkedUserId?: string | null;
+  photoUrl?: string | null;
+  hasPhoto?: boolean;
+  photoVersion?: number;
 }
 
 export interface VolunteerListResult {
@@ -74,23 +77,60 @@ function attachCategoryLabels(volunteers: VolunteerStatsRow[]): VolunteerWithLab
   }));
 }
 
-async function fetchLinkedStudentUserIds(
+export interface LinkedStudentAccount {
+  userId: string;
+  hasPhoto: boolean;
+  photoVersion: number;
+}
+
+/**
+ * Resolves each volunteer's linked student account in ONE batched query,
+ * including the photo presence flag + version (003, data-model §4.2) —
+ * the photo bytes are never projected here.
+ */
+async function fetchLinkedStudentAccounts(
   volunteerIds: Types.ObjectId[]
-): Promise<Map<string, string>> {
+): Promise<Map<string, LinkedStudentAccount>> {
   if (volunteerIds.length === 0) {
     return new Map();
   }
   const users = await User.find({ volunteer: { $in: volunteerIds }, role: 'student' })
-    .select('_id volunteer')
-    .lean<{ _id: Types.ObjectId; volunteer: Types.ObjectId | null }[]>();
+    .select('_id volunteer hasPhoto photoVersion')
+    .lean<
+      {
+        _id: Types.ObjectId;
+        volunteer: Types.ObjectId | null;
+        hasPhoto: boolean;
+        photoVersion: number;
+      }[]
+    >();
 
-  const userByVolunteerId = new Map<string, string>();
+  const userByVolunteerId = new Map<string, LinkedStudentAccount>();
   for (const user of users) {
     if (user.volunteer) {
-      userByVolunteerId.set(user.volunteer.toString(), user._id.toString());
+      userByVolunteerId.set(user.volunteer.toString(), {
+        userId: user._id.toString(),
+        hasPhoto: user.hasPhoto ?? false,
+        photoVersion: user.photoVersion ?? 0,
+      });
     }
   }
   return userByVolunteerId;
+}
+
+function linkedPhotoFields(linked: LinkedStudentAccount | undefined): {
+  photoUrl: string | null;
+  hasPhoto: boolean;
+  photoVersion: number;
+} {
+  const hasPhoto = linked?.hasPhoto ?? false;
+  const photoVersion = linked?.photoVersion ?? 0;
+  return {
+    photoUrl:
+      linked && hasPhoto ? `/api/users/${linked.userId}/photo?v=${photoVersion}` : null,
+    hasPhoto,
+    photoVersion,
+  };
 }
 
 export async function listAllVolunteersWithStats(
@@ -142,11 +182,15 @@ export async function listVolunteers(
 
   const total = rows.length;
   const pageItems = rows.slice((page - 1) * limit, page * limit);
-  const linkedUsers = await fetchLinkedStudentUserIds(pageItems.map((item) => item._id));
-  const volunteers = attachCategoryLabels(pageItems).map((volunteer) => ({
-    ...volunteer,
-    linkedUserId: linkedUsers.get(volunteer._id.toString()) ?? null,
-  }));
+  const linkedUsers = await fetchLinkedStudentAccounts(pageItems.map((item) => item._id));
+  const volunteers = attachCategoryLabels(pageItems).map((volunteer) => {
+    const linked = linkedUsers.get(volunteer._id.toString());
+    return {
+      ...volunteer,
+      linkedUserId: linked?.userId ?? null,
+      ...linkedPhotoFields(linked),
+    };
+  });
 
   return {
     volunteers,
@@ -169,18 +213,20 @@ export async function getVolunteerProfile(
     Activity.find({ volunteer: volunteerDoc._id })
       .sort({ date: -1, createdAt: -1 })
       .lean<ActivityLean[]>(),
-    fetchLinkedStudentUserIds([volunteerDoc._id]),
+    fetchLinkedStudentAccounts([volunteerDoc._id]),
   ]);
 
   if (!aggregated) {
     throw new AppError(404, 'المتطوع غير موجود');
   }
 
+  const linked = linkedUsers.get(volunteerDoc._id.toString());
   return {
     volunteer: {
       ...aggregated,
       categoryLabel: CATEGORY_LABELS[aggregated.category],
-      linkedUserId: linkedUsers.get(volunteerDoc._id.toString()) ?? null,
+      linkedUserId: linked?.userId ?? null,
+      ...linkedPhotoFields(linked),
     },
     activities,
     certificateHours,

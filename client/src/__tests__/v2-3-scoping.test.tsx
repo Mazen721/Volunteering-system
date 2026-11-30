@@ -25,6 +25,10 @@ function buildUser(overrides: Partial<AuthUser> = {}): AuthUser {
     registration: null,
     rejectionReason: null,
     lastLoginAt: null,
+    photoUrl: null,
+    hasPhoto: false,
+    photoVersion: 0,
+    photoRemovedNoticeAt: null,
     ...overrides,
   };
 }
@@ -233,7 +237,15 @@ describe('Phase V2-3 Dean Scoping, Deans Management & Certificate Role Guards', 
     await waitFor(() => {
       expect(window.location.pathname).toBe('/home');
     });
-    expect(await screen.findByText(AR.roles.student)).toBeInTheDocument();
+    // 003-profile-photo: the header no longer shows the role label; the
+    // student landing on their home is evidenced by the header user block.
+    expect(
+      (
+        await screen.findAllByRole('link', {
+          name: AR.profilePhoto.profileLinkLabel.replace('{name}', 'طالب نشط'),
+        })
+      ).length
+    ).toBeGreaterThan(0);
     expect(screen.queryByText(AR.certificate.heading)).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: AR.certificate.printButton })).not.toBeInTheDocument();
   });

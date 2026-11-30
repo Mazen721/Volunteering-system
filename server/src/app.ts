@@ -108,8 +108,11 @@ export function createApp({
   app.use('/api/excel/import', rateLimiters.excelImport);
   app.use('/api/stats/report', rateLimiters.report);
 
-  app.use('/api/auth', createProtectedAuthRouter());
-  app.use('/api/users', createUsersRouter());
+  app.use(
+    '/api/auth',
+    createProtectedAuthRouter({ photoUploadLimiter: rateLimiters.photoUpload })
+  );
+  app.use('/api/users', createUsersRouter({ photoReadLimiter: rateLimiters.photoRead }));
   app.use('/api/registrations', createRegistrationsRouter());
   app.use('/api/volunteers', createVolunteersRouter());
   app.use('/api/activities', createActivitiesRouter());

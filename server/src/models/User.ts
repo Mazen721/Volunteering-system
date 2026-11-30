@@ -10,6 +10,7 @@ import {
   CATEGORIES,
   FACULTIES,
   INTEREST_KEYS,
+  PHOTO_STORED_MAX_LENGTH,
   USER_ROLES,
   USER_STATUSES,
 } from '../constants/enums.js';
@@ -35,6 +36,10 @@ export interface UserDoc {
   approvedAt: Date | null;
   rejectionReason: string | null;
   lastLoginAt: Date | null;
+  photo: string;
+  hasPhoto: boolean;
+  photoVersion: number;
+  photoRemovedNoticeAt: Date | null;
 }
 
 export interface UserLean extends UserDoc {
@@ -153,6 +158,34 @@ const userSchema = new mongoose.Schema<UserDoc>(
       trim: true,
     },
     lastLoginAt: {
+      type: Date,
+      default: null,
+    },
+    // Profile photo (003, data-model §1): the stored avatar is a
+    // server-produced 256×256 JPEG data URL written ONLY by
+    // profilePhoto.service.ts. select: false mirrors the passwordHash
+    // discipline (C6) — the bytes load only at the two enumerated +photo
+    // select sites; presence is read from the hasPhoto flag instead.
+    photo: {
+      type: String,
+      default: '',
+      select: false,
+      maxlength: [PHOTO_STORED_MAX_LENGTH, 'الصورة الشخصية أكبر من الحد المسموح به'],
+      validate: {
+        validator: (value: string) =>
+          value === '' || /^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(value),
+        message: 'الصورة الشخصية غير صالحة',
+      },
+    },
+    hasPhoto: {
+      type: Boolean,
+      default: false,
+    },
+    photoVersion: {
+      type: Number,
+      default: 0,
+    },
+    photoRemovedNoticeAt: {
       type: Date,
       default: null,
     },

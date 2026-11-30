@@ -3,6 +3,7 @@ import type { FormEvent } from 'react';
 import { KeyRound, RefreshCw, Save, UserRound } from 'lucide-react';
 import { extractApiErrorMessage } from '../api/client';
 import { Navbar } from '../components/Navbar';
+import { ProfilePhotoCard } from '../components/profile/ProfilePhotoCard';
 import { AR, INTEREST_LABELS } from '../constants/ar';
 import type { InterestKey } from '../constants/enums';
 import { INTEREST_KEYS } from '../constants/enums';
@@ -22,10 +23,15 @@ const EMPTY_PASSWORD_FORM: PasswordFormState = {
 };
 
 /**
- * Student profile page for editing recommendation interests and changing the account password.
+ * All-roles profile page (003 research §11): the photo card, account card and
+ * password section render for every role; the interests section and the
+ * academic identifiers are student-only; the faculty row shows for students
+ * and deans only (admins have no faculty).
  */
 export function StudentProfilePage() {
   const { user, updateProfile } = useAuth();
+  const role = user?.role;
+  const isStudent = role === 'student';
   const { showToast } = useToast();
   const [interests, setInterests] = useState<InterestKey[]>(user?.interests ?? []);
   const [interestsError, setInterestsError] = useState('');
@@ -103,6 +109,8 @@ export function StudentProfilePage() {
           </p>
         </header>
 
+        <ProfilePhotoCard />
+
         <section className="glass-card rounded-3xl p-5 sm:p-6 space-y-3">
           <h2 className="text-sm font-black text-slate-800">
             {AR.studentPortal.profile.accountTitle}
@@ -116,23 +124,34 @@ export function StudentProfilePage() {
               <dt className="font-bold text-slate-500">{AR.studentPortal.profile.emailLabel}</dt>
               <dd className="font-semibold text-slate-700 break-all">{user?.email}</dd>
             </div>
-            <div className="space-y-1">
-              <dt className="font-bold text-slate-500">{AR.studentPortal.profile.facultyLabel}</dt>
-              <dd className="font-semibold text-slate-700">
-                {user?.faculty ?? AR.studentPortal.board.allFaculties}
-              </dd>
-            </div>
-            <div className="space-y-1">
-              <dt className="font-bold text-slate-500">
-                {AR.studentPortal.profile.volunteerIdLabel}
-              </dt>
-              <dd className="font-semibold text-slate-700">
-                {user?.registration?.volunteerId ?? '—'}
-              </dd>
-            </div>
+            {role && (
+              <div className="space-y-1">
+                <dt className="font-bold text-slate-500">{AR.profilePhoto.roleLineLabel}</dt>
+                <dd className="font-semibold text-slate-700">{AR.roles[role]}</dd>
+              </div>
+            )}
+            {(isStudent || role === 'dean') && (
+              <div className="space-y-1">
+                <dt className="font-bold text-slate-500">{AR.studentPortal.profile.facultyLabel}</dt>
+                <dd className="font-semibold text-slate-700">
+                  {user?.faculty ?? AR.studentPortal.board.allFaculties}
+                </dd>
+              </div>
+            )}
+            {isStudent && (
+              <div className="space-y-1">
+                <dt className="font-bold text-slate-500">
+                  {AR.studentPortal.profile.volunteerIdLabel}
+                </dt>
+                <dd className="font-semibold text-slate-700">
+                  {user?.registration?.volunteerId ?? '—'}
+                </dd>
+              </div>
+            )}
           </dl>
         </section>
 
+        {isStudent && (
         <section className="glass-card rounded-3xl p-5 sm:p-6 space-y-4">
           <div className="space-y-1">
             <h2 className="text-sm font-black text-slate-800">
@@ -191,6 +210,7 @@ export function StudentProfilePage() {
               : AR.studentPortal.profile.saveInterestsButton}
           </button>
         </section>
+        )}
 
         <section className="glass-card rounded-3xl p-5 sm:p-6 space-y-4">
           <h2 className="flex items-center gap-2 text-sm font-black text-slate-800">

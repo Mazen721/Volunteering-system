@@ -1,75 +1,32 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import axios from 'axios';
 import { extractApiErrorMessage } from '../api/client';
-import { fetchNewsDetail, fetchNewsListPage, fetchNewsPhotoBlob } from '../api/news';
+import { fetchNewsDetail, fetchNewsListPage } from '../api/news';
 import type { NewsDetailDTO, NewsListItemDTO } from '../types';
+import {
+  PHOTO_CACHE_MAX_ENTRIES,
+  clearPhotoBlobCache,
+  fetchPhotoObjectUrl,
+  getPhotoBlobCacheSize,
+} from '../utils/photoBlobCache';
 
-// ── Authenticated blob photo cache (research §1, C1 + Analyze M-09) ────────
-// A module-level Map keyed by photoUrl storing { etag, objectUrl }, capacity
-// 50 entries with LRU eviction (evicting revokes the evicted object URL).
-// Component unmount never revokes while an entry is cached; revalidation
-// sends the cached ETag as If-None-Match and a 304 reuses the cached entry.
+// ── Authenticated blob photo cache (003 research §1) ───────────────────────
+// The cache itself now lives in utils/photoBlobCache.ts, shared with profile
+// photos; the news-facing names below are delegating wrappers kept so the
+// 002 consumers and tests work untouched. Capacity is the shared 150 (M23).
 
-export const NEWS_PHOTO_CACHE_MAX_ENTRIES = 50;
-
-interface NewsPhotoCacheEntry {
-  etag: string | null;
-  objectUrl: string;
-}
-
-const newsPhotoCache = new Map<string, NewsPhotoCacheEntry>();
-
-function touchCacheEntry(photoUrl: string, entry: NewsPhotoCacheEntry): void {
-  // Re-insert so Map order reflects recency (oldest entry is first).
-  newsPhotoCache.delete(photoUrl);
-  newsPhotoCache.set(photoUrl, entry);
-}
-
-function storeCacheEntry(photoUrl: string, entry: NewsPhotoCacheEntry): void {
-  touchCacheEntry(photoUrl, entry);
-  while (newsPhotoCache.size > NEWS_PHOTO_CACHE_MAX_ENTRIES) {
-    const oldestKey = newsPhotoCache.keys().next().value as string | undefined;
-    if (oldestKey === undefined) break;
-    const oldest = newsPhotoCache.get(oldestKey);
-    newsPhotoCache.delete(oldestKey);
-    if (oldest) URL.revokeObjectURL(oldest.objectUrl);
-  }
-}
+export const NEWS_PHOTO_CACHE_MAX_ENTRIES = PHOTO_CACHE_MAX_ENTRIES;
 
 /** Drops every cached photo (revoking object URLs). Used by tests. */
-export function clearNewsPhotoCache(): void {
-  for (const entry of newsPhotoCache.values()) {
-    URL.revokeObjectURL(entry.objectUrl);
-  }
-  newsPhotoCache.clear();
-}
+export const clearNewsPhotoCache = clearPhotoBlobCache;
 
-export function getNewsPhotoCacheSize(): number {
-  return newsPhotoCache.size;
-}
+export const getNewsPhotoCacheSize = getPhotoBlobCacheSize;
 
 /**
- * Resolves a news photoUrl to a renderable object URL through the blob
- * cache: a cached entry is revalidated with If-None-Match (304 keeps the
- * cached object URL; 200 replaces it, revoking the old URL); an uncached
- * photo is fetched once and stored with its ETag.
+ * Resolves a news photoUrl to a renderable object URL through the shared
+ * blob cache (see utils/photoBlobCache.ts for the semantics).
  */
-export async function loadNewsPhotoObjectUrl(photoUrl: string): Promise<string | null> {
-  if (!photoUrl) return null;
-  const cached = newsPhotoCache.get(photoUrl);
-  const result = await fetchNewsPhotoBlob(photoUrl, cached?.etag);
-  if (result.status === 304 && cached) {
-    touchCacheEntry(photoUrl, cached);
-    return cached.objectUrl;
-  }
-  if (result.status === 200 && result.blob) {
-    const objectUrl = URL.createObjectURL(result.blob);
-    if (cached) URL.revokeObjectURL(cached.objectUrl);
-    storeCacheEntry(photoUrl, { etag: result.etag, objectUrl });
-    return objectUrl;
-  }
-  return cached?.objectUrl ?? null;
-}
+export const loadNewsPhotoObjectUrl = fetchPhotoObjectUrl;
 
 /** React binding for loadNewsPhotoObjectUrl; unmount does not revoke. */
 export function useNewsPhoto(photoUrl: string | null | undefined): string | null {

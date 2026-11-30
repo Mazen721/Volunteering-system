@@ -28,6 +28,10 @@ function buildAuthUser(overrides: Partial<AuthUser> = {}): AuthUser {
     registration: null,
     rejectionReason: null,
     lastLoginAt: null,
+    photoUrl: null,
+    hasPhoto: false,
+    photoVersion: 0,
+    photoRemovedNoticeAt: null,
     ...overrides,
   };
 }
@@ -109,7 +113,7 @@ describe('Phase V2-1 AuthContext & ProtectedRoute role guards', () => {
     mswServer.close();
   });
 
-  it('displays_role_badge_in_navbar_for_active_admin_and_dean', async () => {
+  it('displays_user_block_in_navbar_for_active_admin_and_dean', async () => {
     activeAuthUser = buildAuthUser({
       role: 'dean',
       faculty: FACULTIES[1],
@@ -120,7 +124,14 @@ describe('Phase V2-1 AuthContext & ProtectedRoute role guards', () => {
     renderAppRoutes('/');
 
     expect(await screen.findByText('صفحة الإدارة والعميد')).toBeInTheDocument();
-    expect(screen.getByText(AR.roles.dean)).toBeInTheDocument();
+    // 003-profile-photo: the header role badge is gone; the user block
+    // (avatar + name, linking to the profile page) sits in its place.
+    expect(screen.queryByText(AR.roles.dean)).not.toBeInTheDocument();
+    expect(
+      screen.getAllByRole('link', {
+        name: AR.profilePhoto.profileLinkLabel.replace('{name}', 'مستخدم تجريبي'),
+      }).length
+    ).toBeGreaterThan(0);
   });
 
   // Pending students are covered by the Phase 1 pending-flow tests: they are no

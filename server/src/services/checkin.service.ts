@@ -9,6 +9,8 @@ import type { OpportunityLean } from '../models/Opportunity.js';
 import { isCheckInWindowOpen } from '../utils/cairoTime.js';
 import { AppError, isDuplicateKeyError } from '../utils/errors.js';
 import type { PublicUser } from './auth.service.js';
+import type { ApplicantPhotoStamp } from './profilePhoto.service.js';
+import { attachApplicantPhotos } from './profilePhoto.service.js';
 import type { OpportunityDTO } from './opportunity.service.js';
 import {
   decorateOpportunity,
@@ -30,7 +32,7 @@ export interface LiveCounters {
 }
 
 /** An accepted application in the live payload, enriched with the volunteer's absence total. */
-export interface LiveAttendee extends ApplicationWithVolunteerLean {
+export interface LiveAttendee extends ApplicationWithVolunteerLean, ApplicantPhotoStamp {
   /**
    * How many times this volunteer has been absent overall: applications with
    * status accepted and attended=false on opportunities that already ended
@@ -413,7 +415,8 @@ export async function getLiveOpportunityState(
   const absenceByVolunteer = await computeAbsenceCountsByVolunteer([
     ...new Set(accepted.map((attendee) => attendee.volunteer._id)),
   ]);
-  const attendees: LiveAttendee[] = accepted.map((attendee) => ({
+  const stamped = await attachApplicantPhotos(accepted);
+  const attendees: LiveAttendee[] = stamped.map((attendee) => ({
     ...attendee,
     absenceCount: absenceByVolunteer.get(attendee.volunteer._id.toString()) ?? 0,
   }));

@@ -16,6 +16,22 @@ export interface WarnAbsentResult {
   sent: number;
 }
 
+/**
+ * Informs a user that an admin removed their profile photo (003, FR-018,
+ * data-model §3). The Notification is the student-bell channel; staff are
+ * reached through User.photoRemovedNoticeAt (profile banner + header dot).
+ */
+export async function notifyProfilePhotoRemoved(recipientUserId: string): Promise<void> {
+  await Notification.create({
+    user: recipientUserId,
+    type: 'profile_photo_removed',
+    title: 'تمت إزالة صورتك الشخصية',
+    body: 'أزال مشرف المنصة صورتك الشخصية. يمكنك رفع صورة جديدة من صفحة ملفك الشخصي.',
+    link: '/me/profile',
+    opportunity: null,
+  });
+}
+
 /** The signed-in user's own notifications, newest first, with the unread total. */
 export async function listNotifications(user: PublicUser): Promise<NotificationsResult> {
   const [notifications, unreadCount] = await Promise.all([

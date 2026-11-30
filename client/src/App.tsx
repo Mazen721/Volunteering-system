@@ -143,6 +143,7 @@ export default function App() {
                 <Route path="/opportunities/:id/live" element={<OpportunityLivePage />} />
                 <Route path="/news" element={<NewsListPage />} />
                 <Route path="/news/:id" element={<NewsDetailPage />} />
+                <Route path="/me/profile" element={<StudentProfilePage />} />
               </Route>
               <Route element={<ProtectedRoute allowedRoles={['admin']} />}>
                 <Route path="/news/manage" element={<NewsManagePage />} />
@@ -153,7 +154,6 @@ export default function App() {
                 <Route path="/home" element={<StudentHomePage />} />
                 <Route path="/me" element={<StudentDashboardPage />} />
                 <Route path="/me/applications" element={<MyApplicationsPage />} />
-                <Route path="/me/profile" element={<StudentProfilePage />} />
                 <Route path="/opportunities" element={<OpportunitiesBoardPage />} />
                 <Route path="/opportunities/:id" element={<OpportunityDetailsPage />} />
                 <Route path="/checkin/:opportunityId" element={<CheckInPage />} />

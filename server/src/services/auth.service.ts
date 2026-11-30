@@ -22,6 +22,10 @@ export interface PublicUser {
   registration: RegistrationSnapshot | null;
   rejectionReason: string | null;
   lastLoginAt: string | null;
+  photoUrl: string | null;
+  hasPhoto: boolean;
+  photoVersion: number;
+  photoRemovedNoticeAt: string | null;
 }
 
 export interface AdminCompatIdentity {
@@ -39,6 +43,10 @@ export interface LoginResult {
  * Serializes a User document into a safe public representation without passwordHash.
  */
 export function serializeUser(user: UserLean): PublicUser {
+  // Photo fields are derived from the maintained flag + version counter —
+  // serializeUser never selects the select:false photo bytes (003, C6).
+  const hasPhoto = user.hasPhoto ?? false;
+  const photoVersion = user.photoVersion ?? 0;
   return {
     id: user._id.toString(),
     email: user.email,
@@ -51,6 +59,12 @@ export function serializeUser(user: UserLean): PublicUser {
     registration: user.registration ?? null,
     rejectionReason: user.rejectionReason ?? null,
     lastLoginAt: user.lastLoginAt ? user.lastLoginAt.toISOString() : null,
+    photoUrl: hasPhoto ? `/api/users/${user._id.toString()}/photo?v=${photoVersion}` : null,
+    hasPhoto,
+    photoVersion,
+    photoRemovedNoticeAt: user.photoRemovedNoticeAt
+      ? user.photoRemovedNoticeAt.toISOString()
+      : null,
   };
 }
 

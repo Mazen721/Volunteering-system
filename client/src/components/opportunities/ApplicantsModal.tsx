@@ -9,6 +9,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import { apiClient, extractApiErrorMessage } from '../../api/client';
+import { Avatar } from '../Avatar';
 import { ModalFrame } from '../ModalFrame';
 import { AR } from '../../constants/ar';
 import type { ApplicationStatus } from '../../constants/enums';
@@ -256,7 +257,18 @@ function ApplicantsContent({ opportunityId, isClosed }: ApplicantsContentProps) 
                 return (
                   <tr key={application._id} className="hover:bg-slate-50/80 transition align-top">
                     <td className="p-3 font-black text-slate-800 whitespace-nowrap">
-                      {applicant?.fullName ?? AR.opportunities.applicants.unknownVolunteer}
+                      <span className="inline-flex items-center gap-2.5">
+                        <Avatar
+                          name={
+                            applicant?.fullName ?? AR.opportunities.applicants.unknownVolunteer
+                          }
+                          photoUrl={application.userPhotoUrl ?? null}
+                          size={32}
+                        />
+                        <span>
+                          {applicant?.fullName ?? AR.opportunities.applicants.unknownVolunteer}
+                        </span>
+                      </span>
                     </td>
                     <td className="p-3 text-slate-600 whitespace-nowrap">
                       {applicant?.volunteerId ?? '—'}

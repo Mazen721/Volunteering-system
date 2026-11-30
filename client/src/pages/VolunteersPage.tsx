@@ -128,6 +128,7 @@ export function VolunteersPage() {
                   });
                 }
               }}
+              onPhotoModerated={reload}
             />
           )}
         </section>

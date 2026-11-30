@@ -1,4 +1,29 @@
 <!--
+Sync Impact Report — Amendment A1 (feature 003-profile-photo, Goldfish remediation)
+- Version change: 1.0.0 → 2.0.0 (MAJOR: scoped redefinition of a non-negotiable security rule,
+  per the Versioning Policy below)
+- Modified principles:
+  - III. Server-Enforced Role-Based Access Control & Faculty Isolation — ONE scoped exception
+    added: profile-photo bytes (feature 003) are platform-internal identity, not faculty-scoped
+    data; any authenticated `active` member may fetch any user's photo bytes via
+    `GET /api/users/:id/photo`. The exception covers photo bytes ONLY — it grants no access to
+    any other user record, list, or page, and every other rule of Principle III (including the
+    404 faculty-isolation rule for all other resources) is unchanged.
+- Rationale: Owner decision Q3-B (Clarify session 2026-11-30, recorded in
+  specs/003-profile-photo/spec.md FR-015): a profile photo is a platform-wide identity shown
+  wherever its owner legitimately appears; faculty-masking photos while the person themselves
+  appears in shared surfaces protects nothing. The carve-out was proposed explicitly, scoped to
+  a single read-only bytes route, and is recorded here rather than applied ad hoc — a Clarify
+  answer alone does not amend this Constitution (Goldfish finding C3).
+- Added sections: None
+- Removed sections: None
+- Templates requiring updates: None (resolved dynamically at runtime)
+- Dependent documents verified: specs/003-profile-photo/{spec,plan,research,data-model,
+  contracts/api-contracts,quickstart}.md updated in the same remediation commit to cite this
+  amendment; no other feature's documents rely on the amended wording.
+- Follow-up TODOs: None
+-->
+<!--
 Sync Impact Report
 - Version change: N/A (template) → 1.0.0
 - Modified principles:
@@ -55,6 +80,13 @@ and boundary bugs during event check-ins.
   overwritten server-side.
 - Any attempt by a `dean` to access or mutate a resource outside their assigned faculty MUST return
   HTTP `404` (never `403`) to prevent cross-faculty resource enumeration.
+- **Scoped exception — profile-photo bytes (Amendment A1, feature 003, owner decision Q3-B,
+  2026-11-30)**: a user's profile photo, served only by `GET /api/users/:id/photo`, is
+  platform-internal identity data, not faculty-scoped data. Any authenticated user with `active`
+  status (any role, any faculty) MAY fetch any user's photo bytes through that route. This
+  exception is limited to photo bytes: it grants no access to any other user record, list, page,
+  or mutation, and the `404` faculty-isolation rule above continues to govern every other
+  resource, including the target user's own record endpoints.
 - Users with `pending`, `rejected`, or `disabled` status MUST receive HTTP `403` on every API
   endpoint except `GET /api/auth/me`.
 - Certificates MUST only be opened or printed by `admin` (for any faculty) and `dean` (for their own
@@ -124,4 +156,4 @@ regressions, broken types, and untested behavior from compounding across milesto
 - **Compliance Review**: Every specification, implementation plan, task list, and code review MUST
   verify compliance against Principles I–V prior to phase completion.
 
-**Version**: 1.0.0 | **Ratified**: 2026-11-16 | **Last Amended**: 2026-11-16
+**Version**: 2.0.0 | **Ratified**: 2026-11-16 | **Last Amended**: 2026-11-30

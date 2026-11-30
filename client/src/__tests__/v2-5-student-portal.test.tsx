@@ -38,6 +38,10 @@ function buildStudentUser(overrides: Partial<AuthUser> = {}): AuthUser {
     },
     rejectionReason: null,
     lastLoginAt: null,
+    photoUrl: null,
+    hasPhoto: false,
+    photoVersion: 0,
+    photoRemovedNoticeAt: null,
     ...overrides,
   };
 }
