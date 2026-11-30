@@ -95,6 +95,7 @@ function buildListItem(overrides: Partial<NewsListItemDTO> = {}): NewsListItemDT
     sourceUrl: '',
     isExcerpt: false,
     photoUrl: `/api/news/${id}/photo`,
+    photoThumbUrl: `/api/news/${id}/photo/thumb`,
     isNewest: false,
     ...overrides,
   };
@@ -124,6 +125,7 @@ let listItems: NewsListItemDTO[] = [];
 let detailsById = new Map<string, NewsDetailDTO>();
 let photoEtagById = new Map<string, string>();
 let photoRequests: { id: string; authorization: string | null; ifNoneMatch: string | null }[] = [];
+let thumbRequests: { id: string; authorization: string | null; ifNoneMatch: string | null }[] = [];
 let listRequests: { cursor: string | null; limit: string | null }[] = [];
 let pendingRegistrations = 0;
 // N-3 admin mutation state
@@ -245,6 +247,25 @@ const server = setupServer(
       headers: { 'Content-Type': 'image/jpeg', ETag: etag },
     });
   }),
+  http.get(`${API_BASE}/news/:id/photo/thumb`, ({ request, params }) => {
+    const id = String(params.id);
+    thumbRequests.push({
+      id,
+      authorization: request.headers.get('authorization'),
+      ifNoneMatch: request.headers.get('if-none-match'),
+    });
+    if (!photoEtagById.has(id)) {
+      return HttpResponse.json({ message: 'غير موجود' }, { status: 404 });
+    }
+    const etag = `"etag-${id}-thumb"`;
+    if (request.headers.get('if-none-match') === etag) {
+      return new HttpResponse(null, { status: 304, headers: { ETag: etag } });
+    }
+    return new HttpResponse(new Uint8Array([137, 80, 78, 71]), {
+      status: 200,
+      headers: { 'Content-Type': 'image/jpeg', ETag: etag },
+    });
+  }),
   http.get(`${API_BASE}/news/:id`, ({ params }) => {
     const detail = detailsById.get(String(params.id));
     if (!detail) {
@@ -284,6 +305,7 @@ afterEach(() => {
   detailsById = new Map();
   photoEtagById = new Map();
   photoRequests = [];
+  thumbRequests = [];
   listRequests = [];
   pendingRegistrations = 0;
   createRequests = [];
@@ -417,8 +439,11 @@ describe('News photo blob mechanism (T047)', () => {
 
     const photo = await screen.findByRole('img', { name: 'خبر تطوعي جديد' });
     expect(photo.getAttribute('src')).toMatch(/^blob:mock-/);
-    const request = photoRequests.find((entry) => entry.id === 'news-1');
+    // Part D: the card loads the THUMBNAIL variant through the same
+    // authenticated blob mechanism — never the full-size photo.
+    const request = thumbRequests.find((entry) => entry.id === 'news-1');
     expect(request?.authorization).toBe(`Bearer ${TOKEN}`);
+    expect(photoRequests.find((entry) => entry.id === 'news-1')).toBeUndefined();
   });
 
   it('revalidates_with_if_none_match_and_a_304_reuses_the_cached_object_url', async () => {
@@ -443,8 +468,10 @@ describe('News photo blob mechanism (T047)', () => {
     );
     const secondPhoto = await screen.findByRole('img', { name: 'خبر تطوعي جديد' });
     expect(secondPhoto.getAttribute('src')).toBe(firstUrl);
-    const revalidation = photoRequests.filter((entry) => entry.id === 'news-1').at(-1);
-    expect(revalidation?.ifNoneMatch).toBe('"etag-news-1"');
+    // The card's URL is the thumbnail variant (Part D), so the revalidation
+    // lands on the thumb endpoint with the thumb ETag.
+    const revalidation = thumbRequests.filter((entry) => entry.id === 'news-1').at(-1);
+    expect(revalidation?.ifNoneMatch).toBe('"etag-news-1-thumb"');
     expect(createdObjectUrls.length).toBe(createdAfterFirst);
   });
 
@@ -481,6 +508,103 @@ describe('News photo blob mechanism (T047)', () => {
     const photo = await screen.findByRole('img', { name: 'خبر تطوعي جديد' });
     expect(photo.getAttribute('src')).toMatch(/^blob:mock-/);
     expect(photoRequests.some((entry) => entry.id === 'news-1')).toBe(true);
+  });
+});
+
+describe('News card hover interaction', () => {
+  it('carries_the_lift_photo_zoom_and_gold_title_treatment_with_focus_parity', async () => {
+    seedItems([buildListItem({ _id: 'news-1' })]);
+    setStoredToken(TOKEN);
+    render(
+      <MemoryRouter>
+        <NewsCard item={listItems[0]} />
+      </MemoryRouter>
+    );
+
+    const photo = await screen.findByRole('img', { name: 'خبر تطوعي جديد' });
+    const card = photo.closest('a');
+    expect(card).not.toBeNull();
+    // Lift + deeper shadow (the .news-card rule in index.css, at the same
+    // cascade level as .glass-card), gated under motion-safe so reduced
+    // motion disables the movement, with focus-visible mirroring hover.
+    expect(card?.className).toContain('news-card');
+    expect(card?.className).toContain('motion-safe:hover:-translate-y-[3px]');
+    expect(card?.className).toContain('motion-safe:focus-visible:-translate-y-[3px]');
+    // Photo zooms gently inside its overflow-hidden frame.
+    expect(photo.className).toContain('motion-safe:group-hover:scale-[1.04]');
+    expect(photo.className).toContain('motion-safe:group-focus-visible:scale-[1.04]');
+    expect(photo.parentElement?.className).toContain('overflow-hidden');
+    // Title takes the gold accent on hover and on focus-visible.
+    const title = screen.getByRole('heading', { name: 'خبر تطوعي جديد' });
+    expect(title.className).toContain('group-hover:text-mnu-gold');
+    expect(title.className).toContain('group-focus-visible:text-mnu-gold');
+  });
+});
+
+describe('Photo blob persistence across refreshes (Part D)', () => {
+  // Minimal in-memory Cache API stand-in: the real one is feature-detected
+  // by photoBlobCache, so installing this stub turns the persistent layer on.
+  const fakeStore = new Map<string, Response>();
+  // Keys resolve to absolute URLs exactly like the real Cache API — a
+  // path-only key must NOT match an entry stored under its absolute form.
+  const resolveKey = (key: string) => new URL(String(key), 'http://cache.invalid').href;
+  const fakeCache = {
+    match: async (key: string) => fakeStore.get(resolveKey(key))?.clone(),
+    put: async (key: string, response: Response) => {
+      fakeStore.set(resolveKey(key), response);
+    },
+    keys: async () => [...fakeStore.keys()] as unknown as Request[],
+    delete: async (key: string) => fakeStore.delete(resolveKey(key)),
+  };
+
+  function installFakeCacheApi() {
+    fakeStore.clear();
+    (globalThis as { caches?: unknown }).caches = {
+      open: async () => fakeCache,
+    };
+  }
+
+  function uninstallFakeCacheApi() {
+    delete (globalThis as { caches?: unknown }).caches;
+    fakeStore.clear();
+  }
+
+  it('revalidates_the_persisted_blob_after_a_memory_clear_instead_of_redownloading', async () => {
+    installFakeCacheApi();
+    try {
+      seedItems([buildListItem({ _id: 'news-1' })]);
+      setStoredToken(TOKEN);
+      const firstUrl = await loadNewsPhotoObjectUrl('/api/news/news-1/photo');
+      expect(firstUrl).toMatch(/^blob:mock-/);
+      expect(photoRequests.filter((entry) => entry.id === 'news-1')).toHaveLength(1);
+      // The fire-and-forget persist lands in the Cache API store.
+      await waitFor(() => expect(fakeStore.size).toBe(1));
+
+      // Simulate a page refresh: the in-memory cache dies with the page,
+      // the Cache API entry survives.
+      clearNewsPhotoCache();
+      photoRequests = [];
+      const secondUrl = await loadNewsPhotoObjectUrl('/api/news/news-1/photo');
+      expect(secondUrl).toMatch(/^blob:mock-/);
+      const revalidation = photoRequests.filter((entry) => entry.id === 'news-1');
+      expect(revalidation).toHaveLength(1);
+      // The persisted ETag went out as If-None-Match → the server answers
+      // 304 and NO photo body is downloaded again.
+      expect(revalidation[0].ifNoneMatch).toBe('"etag-news-1"');
+    } finally {
+      uninstallFakeCacheApi();
+    }
+  });
+
+  it('concurrent_calls_for_the_same_photo_share_one_network_fetch', async () => {
+    seedItems([buildListItem({ _id: 'news-1' })]);
+    setStoredToken(TOKEN);
+    const [first, second] = await Promise.all([
+      loadNewsPhotoObjectUrl('/api/news/news-1/photo'),
+      loadNewsPhotoObjectUrl('/api/news/news-1/photo'),
+    ]);
+    expect(first).toBe(second);
+    expect(photoRequests.filter((entry) => entry.id === 'news-1')).toHaveLength(1);
   });
 });
 

@@ -241,7 +241,7 @@ describe('Phase V2-3 Dean Scoping, Deans Management & Certificate Role Guards', 
     // student landing on their home is evidenced by the header user block.
     expect(
       (
-        await screen.findAllByRole('link', {
+        await screen.findAllByRole('button', {
           name: AR.profilePhoto.profileLinkLabel.replace('{name}', 'طالب نشط'),
         })
       ).length

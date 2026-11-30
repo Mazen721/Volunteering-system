@@ -668,6 +668,72 @@ describe('News Section — Phase N-0 server foundation', () => {
     assert.equal((await revalidated.text()).length, 0);
   });
 
+  it('thumb_route_serves_a_640px_derivative_with_the_same_etag_contract', async () => {
+    // A wide, photo-like source (random-noise raw pixels → realistic JPEG size).
+    const width = 1200;
+    const height = 800;
+    const raw = Buffer.alloc(width * height * 3);
+    for (let index = 0; index < raw.length; index += 1) {
+      raw[index] = Math.floor(Math.random() * 256);
+    }
+    const wideBuffer = await sharp(raw, { raw: { width, height, channels: 3 } }).jpeg().toBuffer();
+    const created = await createViaApi({
+      photo: `data:image/jpeg;base64,${wideBuffer.toString('base64')}`,
+    });
+    const id = created.body.news._id;
+
+    // The list DTO advertises the thumbnail variant alongside the full photo.
+    const list = await apiJson<{ news: { _id: string; photoThumbUrl?: string }[] }>(
+      apiServer.baseUrl,
+      '/api/news',
+      student.token
+    );
+    const listed = list.body.news.find((item) => item._id === id);
+    assert.equal(listed?.photoThumbUrl, `/api/news/${id}/photo/thumb`);
+
+    const response = await fetch(`${apiServer.baseUrl}/api/news/${id}/photo/thumb`, {
+      headers: { Authorization: `Bearer ${student.token}`, Origin: 'http://localhost:5173' },
+    });
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get('content-type'), 'image/jpeg');
+    assert.equal(response.headers.get('cache-control'), 'private, max-age=0, must-revalidate');
+    // The browser client can only read the ETag cross-origin when CORS
+    // exposes it — without this, no revalidation is possible at all.
+    assert.ok(
+      (response.headers.get('access-control-expose-headers') ?? '')
+        .toLowerCase()
+        .includes('etag')
+    );
+    const etag = response.headers.get('etag');
+    assert.ok(etag);
+    const thumbBytes = Buffer.from(await response.arrayBuffer());
+    const metadata = await sharp(thumbBytes).metadata();
+    assert.equal(metadata.width, 640);
+
+    const full = await fetch(`${apiServer.baseUrl}/api/news/${id}/photo`, {
+      headers: { Authorization: `Bearer ${student.token}` },
+    });
+    const fullBytes = Buffer.from(await full.arrayBuffer());
+    assert.ok(
+      thumbBytes.length < fullBytes.length,
+      `thumb (${thumbBytes.length}) must be smaller than full (${fullBytes.length})`
+    );
+
+    const revalidated = await fetch(`${apiServer.baseUrl}/api/news/${id}/photo/thumb`, {
+      headers: { Authorization: `Bearer ${student.token}`, 'If-None-Match': etag ?? '' },
+    });
+    assert.equal(revalidated.status, 304);
+    assert.equal((await revalidated.text()).length, 0);
+
+    const unknown = await fetch(
+      `${apiServer.baseUrl}/api/news/${new mongoose.Types.ObjectId().toString()}/photo/thumb`,
+      { headers: { Authorization: `Bearer ${student.token}` } }
+    );
+    assert.equal(unknown.status, 404);
+    const anonymous = await fetch(`${apiServer.baseUrl}/api/news/${id}/photo/thumb`);
+    assert.equal(anonymous.status, 401);
+  });
+
   it('photo_route_unknown_or_malformed_id_404_and_no_token_401', async () => {
     const unknown = await fetch(
       `${apiServer.baseUrl}/api/news/${new mongoose.Types.ObjectId().toString()}/photo`,

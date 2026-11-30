@@ -53,7 +53,10 @@ export function createApp({
   const rateLimiters = createAppRateLimiters(rateLimit);
 
   app.use(helmet());
-  app.use(cors({ origin: parseAllowedOrigins(clientUrl) }));
+  // exposedHeaders ETag: the client's photo blob cache revalidates with the
+  // ETag it read from photo responses; without exposure, cross-origin XHR
+  // hides the header and every photo is re-downloaded in full (Part D).
+  app.use(cors({ origin: parseAllowedOrigins(clientUrl), exposedHeaders: ['ETag'] }));
   // gzip for API responses: list payloads are JSON-heavy and were shipped
   // uncompressed (the audit measured the board call at ~752 KB raw).
   app.use(compression());

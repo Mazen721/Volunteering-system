@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { PointerEvent as ReactPointerEvent, WheelEvent as ReactWheelEvent } from 'react';
+import type { PointerEvent as ReactPointerEvent } from 'react';
 import { RefreshCw, X } from 'lucide-react';
 import { AR } from '../constants/ar';
 import type { LoadedCropImage } from '../utils/cropLoad';
@@ -124,6 +124,40 @@ export function AvatarCropDialog({ image, onClose, onSave }: AvatarCropDialogPro
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [image, requestClose]);
 
+  // Lock the page behind the dialog while it is open: wheel/touch gestures
+  // over the dialog must never scroll the underlying page (scroll chaining).
+  useEffect(() => {
+    if (!image) return undefined;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [image]);
+
+  // Wheel zoom MUST run through a non-passive native listener: React attaches
+  // onWheel passively at the root, so preventDefault there cannot stop the
+  // browser's default scroll — the page would scroll together with the zoom.
+  // The native handler swallows the default and turns the wheel into zoom only.
+  // (These hooks sit with the others, above the `if (!image)` early return.)
+  const wheelHandlerRef = useRef<(event: WheelEvent) => void>(() => {});
+  useEffect(() => {
+    wheelHandlerRef.current = (event: WheelEvent) => {
+      if (!image) return;
+      event.preventDefault();
+      const anchor = stagePoint(event.clientX, event.clientY);
+      const factor = Math.exp(-event.deltaY * 0.0015);
+      updateState(zoomAtPoint(state, anchor, factor, image.width, image.height, stagePx));
+    };
+  });
+  useEffect(() => {
+    const stage = stageRef.current;
+    if (!image || !stage) return undefined;
+    const listener = (event: WheelEvent) => wheelHandlerRef.current(event);
+    stage.addEventListener('wheel', listener, { passive: false });
+    return () => stage.removeEventListener('wheel', listener);
+  }, [image]);
+
   if (!image) {
     return null;
   }
@@ -183,13 +217,6 @@ export function AvatarCropDialog({ image, onClose, onSave }: AvatarCropDialogPro
     pointersRef.current.delete(event.pointerId);
   }
 
-  function handleWheel(event: ReactWheelEvent<HTMLDivElement>) {
-    if (!image) return;
-    const anchor = stagePoint(event.clientX, event.clientY);
-    const factor = Math.exp(-event.deltaY * 0.0015);
-    updateState(zoomAtPoint(state, anchor, factor, image.width, image.height, stagePx));
-  }
-
   function handleSlider(value: number) {
     if (!image || state.zoom === 0) return;
     updateState(
@@ -215,7 +242,7 @@ export function AvatarCropDialog({ image, onClose, onSave }: AvatarCropDialogPro
       role="dialog"
       aria-modal="true"
       aria-label={AR.profilePhoto.cropTitle}
-      className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto"
+      className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto overscroll-contain"
       onClick={(event) => {
         if (event.target === event.currentTarget) requestClose();
       }}
@@ -245,7 +272,6 @@ export function AvatarCropDialog({ image, onClose, onSave }: AvatarCropDialogPro
             onPointerMove={handlePointerMove}
             onPointerUp={handlePointerEnd}
             onPointerCancel={handlePointerEnd}
-            onWheel={handleWheel}
           >
             <canvas
               ref={stageCanvasRef}

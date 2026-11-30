@@ -255,6 +255,13 @@ export const NEWS_IMAGE_MAX_FRAMES = 100;
 /** Stored photos are downscaled to at most this many px on the longest side. */
 export const NEWS_IMAGE_TARGET_MAX_DIMENSION = 2048;
 
+/** Card-size thumbnail variant width (Part D): listing/home cards display at
+ * ~400px, so a 640px-wide derivative covers 1.5x DPR without the full body. */
+export const NEWS_THUMB_WIDTH = 640;
+
+/** JPEG quality for the thumbnail derivative (slightly under the full 82). */
+export const NEWS_THUMB_JPEG_QUALITY = 78;
+
 /** Stored photos are re-encoded as JPEG at this quality (strips EXIF). */
 export const NEWS_IMAGE_JPEG_QUALITY = 82;
 

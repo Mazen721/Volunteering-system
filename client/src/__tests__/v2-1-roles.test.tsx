@@ -125,10 +125,10 @@ describe('Phase V2-1 AuthContext & ProtectedRoute role guards', () => {
 
     expect(await screen.findByText('صفحة الإدارة والعميد')).toBeInTheDocument();
     // 003-profile-photo: the header role badge is gone; the user block
-    // (avatar + name, linking to the profile page) sits in its place.
+    // (avatar + name pill trigger for the user dropdown) sits in its place.
     expect(screen.queryByText(AR.roles.dean)).not.toBeInTheDocument();
     expect(
-      screen.getAllByRole('link', {
+      screen.getAllByRole('button', {
         name: AR.profilePhoto.profileLinkLabel.replace('{name}', 'مستخدم تجريبي'),
       }).length
     ).toBeGreaterThan(0);

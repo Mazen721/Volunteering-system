@@ -14,6 +14,7 @@ import {
   createNews,
   getNewsById,
   getNewsPhotoImage,
+  getNewsPhotoThumbImage,
   listNews,
   updateNews,
   writeNewsAuditRecord,
@@ -290,6 +291,26 @@ export function createNewsRouter(): express.Router {
 
   router.get('/:id/photo', readRoles, async (req, res) => {
     const image = await getNewsPhotoImage(getRouteId(req));
+    if (!image) {
+      res.status(404).json({ message: NEWS_NOT_FOUND_MESSAGE });
+      return;
+    }
+    res.setHeader('Content-Type', image.contentType);
+    res.setHeader('ETag', image.etag);
+    res.setHeader('Cache-Control', 'private, max-age=0, must-revalidate');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Content-Security-Policy', "default-src 'none'; sandbox");
+    if (req.headers['if-none-match'] === image.etag) {
+      res.status(304).end();
+      return;
+    }
+    res.send(image.body);
+  });
+
+  // Card-size thumbnail (Part D): identical auth, security headers and
+  // ETag/304 contract as the full photo route — only the body is smaller.
+  router.get('/:id/photo/thumb', readRoles, async (req, res) => {
+    const image = await getNewsPhotoThumbImage(getRouteId(req));
     if (!image) {
       res.status(404).json({ message: NEWS_NOT_FOUND_MESSAGE });
       return;

@@ -1,5 +1,5 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
@@ -384,28 +384,30 @@ describe('Avatar component (T034)', () => {
 
 describe('Navbar user block (T034)', () => {
   it.each(['admin', 'dean', 'student'] as const)(
-    'shows_no_role_label_and_a_user_block_for_%s',
+    'shows_no_role_label_and_a_menu_trigger_for_%s',
     async (role) => {
       const user = buildUser({ role });
       const { container } = renderAppAt('/news', user);
 
-      await screen.findAllByRole('link', {
+      await screen.findAllByRole('button', {
         name: AR.profilePhoto.profileLinkLabel.replace('{name}', user.fullName),
       });
       const header = container.querySelector('header');
       expect(header).not.toBeNull();
 
-      // No role label anywhere inside the header, for any role.
+      // No role label anywhere inside the header while the menu is closed,
+      // for any role (the role line lives inside the closed menu only).
       expect(header?.textContent ?? '').not.toContain(AR.roles[role]);
 
-      const blocks = screen.getAllByRole('link', {
+      const triggers = screen.getAllByRole('button', {
         name: AR.profilePhoto.profileLinkLabel.replace('{name}', user.fullName),
       });
       // Desktop + mobile instances.
-      expect(blocks.length).toBeGreaterThanOrEqual(2);
-      for (const block of blocks) {
-        expect(block.getAttribute('href')).toBe('/me/profile');
-        expect(block.getAttribute('title')).toBe(user.fullName);
+      expect(triggers.length).toBeGreaterThanOrEqual(2);
+      for (const trigger of triggers) {
+        expect(trigger.getAttribute('title')).toBe(user.fullName);
+        expect(trigger.getAttribute('aria-haspopup')).toBe('menu');
+        expect(trigger.getAttribute('aria-expanded')).toBe('false');
       }
 
       // The desktop name span carries the breakpoint caps + hidden xl:block.
@@ -419,9 +421,16 @@ describe('Navbar user block (T034)', () => {
       expect(nameSpan?.className).toContain('min-[1440px]:max-w-[180px]');
       expect(nameSpan?.className).toContain('2xl:max-w-[200px]');
 
-      // No pending notice → no gold dot inside the user blocks.
-      for (const block of blocks) {
-        expect(block.querySelector('span[class*="h-2.5"]')).toBeNull();
+      // No standalone logout control anywhere in the bar: logout exists
+      // only inside the (closed) menu.
+      expect(
+        within(header as HTMLElement).queryByRole('button', { name: AR.nav.logout })
+      ).toBeNull();
+      expect(screen.queryByRole('menu')).toBeNull();
+
+      // No pending notice → no gold dot inside the triggers.
+      for (const trigger of triggers) {
+        expect(trigger.querySelector('span[class*="h-2.5"]')).toBeNull();
       }
     }
   );
@@ -433,33 +442,110 @@ describe('Navbar user block (T034)', () => {
     });
     renderAppAt('/news', user);
 
-    const blocks = await screen.findAllByRole('link', {
+    const triggers = await screen.findAllByRole('button', {
       name: new RegExp(user.fullName),
     });
-    const userBlocks = blocks.filter(
-      (block) => block.getAttribute('href') === '/me/profile'
+    const userTriggers = triggers.filter(
+      (trigger) => trigger.getAttribute('aria-haspopup') === 'menu'
     );
-    expect(userBlocks.length).toBeGreaterThanOrEqual(2);
-    for (const block of userBlocks) {
-      expect(block.querySelector('span[class*="h-2.5"]')).not.toBeNull();
+    expect(userTriggers.length).toBeGreaterThanOrEqual(2);
+    for (const trigger of userTriggers) {
+      expect(trigger.querySelector('span[class*="h-2.5"]')).not.toBeNull();
     }
     expect(screen.getAllByText(AR.profilePhoto.headerNoticeLabel).length).toBeGreaterThan(0);
   });
 
-  it('clicking_the_user_block_navigates_to_the_profile_page', async () => {
+  it('opens_the_menu_with_identity_role_line_and_both_actions', async () => {
     const clicker = userEvent.setup();
-    // A student: /me/profile is still in the student route group until P-2
-    // opens it to all roles, so only a student lands there today.
+    const user = buildUser({ role: 'dean' });
+    renderAppAt('/news', user);
+
+    const triggers = await screen.findAllByRole('button', {
+      name: AR.profilePhoto.profileLinkLabel.replace('{name}', user.fullName),
+    });
+    await clicker.click(triggers[0]);
+    expect(triggers[0].getAttribute('aria-expanded')).toBe('true');
+
+    const menu = await screen.findByRole('menu');
+    expect(within(menu).getByText(user.fullName)).toBeInTheDocument();
+    // A dean's role line carries his faculty, as on the profile page.
+    expect(
+      within(menu).getByText(`${AR.roles.dean} · ${FACULTY_A}`)
+    ).toBeInTheDocument();
+    const profileItem = within(menu).getByRole('menuitem', {
+      name: new RegExp(AR.studentPortal.nav.profile),
+    });
+    expect(profileItem.getAttribute('href')).toBe('/me/profile');
+    expect(
+      within(menu).getByRole('menuitem', { name: new RegExp(AR.nav.logout) })
+    ).toBeInTheDocument();
+  });
+
+  it('the_profile_menuitem_navigates_to_the_profile_page_and_closes', async () => {
+    const clicker = userEvent.setup();
     const user = buildUser({ role: 'student' });
     renderAppAt('/news', user);
 
-    const blocks = await screen.findAllByRole('link', {
+    const triggers = await screen.findAllByRole('button', {
       name: AR.profilePhoto.profileLinkLabel.replace('{name}', user.fullName),
     });
-    await clicker.click(blocks[0]);
+    await clicker.click(triggers[0]);
+    const menu = await screen.findByRole('menu');
+    await clicker.click(
+      within(menu).getByRole('menuitem', {
+        name: new RegExp(AR.studentPortal.nav.profile),
+      })
+    );
     await waitFor(() => {
       expect(window.location.pathname).toBe('/me/profile');
     });
+    expect(screen.queryByRole('menu')).toBeNull();
+  });
+
+  it('closes_the_menu_on_outside_click_and_on_escape', async () => {
+    const clicker = userEvent.setup();
+    const user = buildUser({ role: 'student' });
+    const { container } = renderAppAt('/news', user);
+
+    const triggers = await screen.findAllByRole('button', {
+      name: AR.profilePhoto.profileLinkLabel.replace('{name}', user.fullName),
+    });
+
+    await clicker.click(triggers[0]);
+    expect(await screen.findByRole('menu')).toBeInTheDocument();
+    const backdrop = container.querySelector('button[aria-hidden="true"]');
+    expect(backdrop).not.toBeNull();
+    fireEvent.click(backdrop as HTMLElement);
+    expect(screen.queryByRole('menu')).toBeNull();
+    expect(triggers[0].getAttribute('aria-expanded')).toBe('false');
+
+    await clicker.click(triggers[0]);
+    expect(await screen.findByRole('menu')).toBeInTheDocument();
+    await clicker.keyboard('{Escape}');
+    expect(screen.queryByRole('menu')).toBeNull();
+  });
+
+  it('logout_lives_only_in_the_menu_and_signs_out_from_there', async () => {
+    const clicker = userEvent.setup();
+    const user = buildUser({ role: 'student' });
+    const { container } = renderAppAt('/news', user);
+
+    const triggers = await screen.findAllByRole('button', {
+      name: AR.profilePhoto.profileLinkLabel.replace('{name}', user.fullName),
+    });
+    const header = container.querySelector('header') as HTMLElement;
+    expect(header).not.toBeNull();
+    expect(within(header).queryByRole('button', { name: AR.nav.logout })).toBeNull();
+
+    await clicker.click(triggers[0]);
+    const menu = await screen.findByRole('menu');
+    await clicker.click(
+      within(menu).getByRole('menuitem', { name: new RegExp(AR.nav.logout) })
+    );
+    await waitFor(() => {
+      expect(window.location.pathname).toBe('/login');
+    });
+    expect(await screen.findByText(AR.auth.loginTitle)).toBeInTheDocument();
   });
 });
 
@@ -619,6 +705,50 @@ describe('Avatar crop dialog (T044)', () => {
     expect(onClose).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: AR.profilePhoto.discardAction }));
     await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+  });
+
+  it('wheel_over_the_stage_zooms_and_prevents_the_default_page_scroll', () => {
+    render(
+      <AvatarCropDialog
+        image={makeLoadedImage()}
+        onClose={() => {}}
+        onSave={() => Promise.resolve()}
+      />
+    );
+    const stage = screen.getByTestId('crop-stage');
+    const slider = screen.getByLabelText(AR.profilePhoto.zoomLabel) as HTMLInputElement;
+    expect(slider.value).toBe('1');
+
+    // The native listener is registered non-passively, so preventDefault is
+    // honoured: the wheel zooms the photo and the page behind never scrolls.
+    const wheelEvent = new WheelEvent('wheel', {
+      bubbles: true,
+      cancelable: true,
+      deltaY: -240,
+      clientX: 100,
+      clientY: 100,
+    });
+    const preventDefaultSpy = vi.spyOn(wheelEvent, 'preventDefault');
+    act(() => {
+      stage.dispatchEvent(wheelEvent);
+    });
+    expect(preventDefaultSpy).toHaveBeenCalledTimes(1);
+    expect(wheelEvent.defaultPrevented).toBe(true);
+    expect(Number(slider.value)).toBeGreaterThan(1);
+  });
+
+  it('locks_body_scroll_while_open_and_restores_it_on_close', () => {
+    document.body.style.overflow = '';
+    const { unmount } = render(
+      <AvatarCropDialog
+        image={makeLoadedImage()}
+        onClose={() => {}}
+        onSave={() => Promise.resolve()}
+      />
+    );
+    expect(document.body.style.overflow).toBe('hidden');
+    unmount();
+    expect(document.body.style.overflow).toBe('');
   });
 
   it('a_clean_close_needs_no_discard_confirmation', () => {
@@ -1019,7 +1149,7 @@ describe('List surfaces render avatars (T053)', () => {
   it('the_same_person_shows_identical_initials_and_colour_in_the_list_and_the_header', async () => {
     const name = 'سارة محمود حسن';
     const headerView = renderAppAt('/news', buildUser({ role: 'student', fullName: name }));
-    const headerBlocks = await screen.findAllByRole('link', {
+    const headerBlocks = await screen.findAllByRole('button', {
       name: AR.profilePhoto.profileLinkLabel.replace('{name}', name),
     });
     const headerAvatar = headerBlocks[0].querySelector('[role="img"]') as HTMLElement;

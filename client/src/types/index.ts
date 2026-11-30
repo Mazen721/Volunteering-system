@@ -765,6 +765,8 @@ export interface NewsListItemDTO {
   sourceUrl: string;
   isExcerpt: boolean;
   photoUrl: string;
+  /** Card-size variant served by /:id/photo/thumb (Part D perf fix). */
+  photoThumbUrl: string;
   isNewest: boolean;
 }
 

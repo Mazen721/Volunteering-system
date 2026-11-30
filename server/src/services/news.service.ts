@@ -1,9 +1,12 @@
 import { createHash } from 'node:crypto';
 import mongoose from 'mongoose';
+import sharp from 'sharp';
 import {
   NEWS_IMAGE_JPEG_QUALITY,
   NEWS_IMAGE_TARGET_MAX_DIMENSION,
   NEWS_PHOTO_MAX_LENGTH,
+  NEWS_THUMB_JPEG_QUALITY,
+  NEWS_THUMB_WIDTH,
 } from '../constants/enums.js';
 import type { ImagePipelineMessages } from './image.service.js';
 import { decodeAndVerifyImage, encodeJpegDataUrl } from './image.service.js';
@@ -24,6 +27,8 @@ export interface NewsListItemDTO {
   sourceUrl: string;
   isExcerpt: boolean;
   photoUrl: string;
+  /** Card-size variant served by /:id/photo/thumb (Part D perf fix). */
+  photoThumbUrl: string;
   isNewest: boolean;
 }
 
@@ -195,6 +200,42 @@ export async function getNewsPhotoImage(id: string): Promise<NewsPhotoImage | nu
 }
 
 /**
+ * Card-size thumbnail derivative (Part D perf fix): the listing and home
+ * cards display the photo at ~400px wide, but the stored photo runs to
+ * 2048px / several hundred KB — every card used to download the full body.
+ * The derivative is a NEWS_THUMB_WIDTH-wide JPEG produced by sharp from the
+ * stored photo, cached in-process keyed by the SOURCE photo's ETag (a photo
+ * replacement mints a new source ETag, so a stale thumb is unreachable).
+ * The full-size route is untouched and still serves the detail page.
+ */
+const NEWS_THUMB_CACHE_MAX_ENTRIES = 50;
+const newsThumbCache = new Map<string, NewsPhotoImage>();
+
+export async function getNewsPhotoThumbImage(id: string): Promise<NewsPhotoImage | null> {
+  const source = await getNewsPhotoImage(id);
+  if (!source) {
+    return null;
+  }
+  const cached = newsThumbCache.get(source.etag);
+  if (cached) {
+    return cached;
+  }
+  const body = await sharp(source.body)
+    .resize({ width: NEWS_THUMB_WIDTH, withoutEnlargement: true })
+    .jpeg({ quality: NEWS_THUMB_JPEG_QUALITY })
+    .toBuffer();
+  const etag = `"${createHash('sha256').update(body).digest('hex').slice(0, 32)}"`;
+  const thumb: NewsPhotoImage = { contentType: 'image/jpeg', body, etag };
+  newsThumbCache.set(source.etag, thumb);
+  while (newsThumbCache.size > NEWS_THUMB_CACHE_MAX_ENTRIES) {
+    const oldestKey = newsThumbCache.keys().next().value as string | undefined;
+    if (oldestKey === undefined) break;
+    newsThumbCache.delete(oldestKey);
+  }
+  return thumb;
+}
+
+/**
  * Writes one immutable audit record (T003/T008). Successful mutations are
  * recorded here in the service; failed mutation attempts are recorded at the
  * route layer via this same helper. Field NAMES only — never photo data.
@@ -231,6 +272,7 @@ function toListItemDTO(item: NewsItemLeanWithoutPhoto, newestId: string | null):
     sourceUrl: item.sourceUrl,
     isExcerpt: item.isExcerpt,
     photoUrl: `/api/news/${id}/photo`,
+    photoThumbUrl: `/api/news/${id}/photo/thumb`,
     isNewest: newestId !== null && id === newestId,
   };
 }

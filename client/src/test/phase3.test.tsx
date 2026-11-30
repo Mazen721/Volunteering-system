@@ -330,10 +330,16 @@ describe('Phase 3 Authentication and Dashboard', () => {
 
     expect(await screen.findByRole('heading', { name: AR.dashboard.title })).toBeInTheDocument();
 
-    // Scoped to the desktop nav inside the banner: since Phase 3 the header
-    // also carries a compact mobile logout button with the same name.
+    // Logout lives inside the header user menu (the bar has no standalone
+    // logout button): open the menu from the desktop nav's pill trigger
+    // inside the banner, then choose «تسجيل الخروج» from it.
     const bannerNav = screen.getByRole('banner').querySelector('nav');
-    await user.click(within(bannerNav!).getByRole('button', { name: AR.nav.logout }));
+    await user.click(
+      within(bannerNav!).getByRole('button', { name: /الملف الشخصي/ })
+    );
+    await user.click(
+      within(bannerNav!).getByRole('menuitem', { name: new RegExp(AR.nav.logout) })
+    );
 
     expect(await screen.findByRole('heading', { name: AR.auth.loginTitle })).toBeInTheDocument();
     expect(localStorage.getItem('mnu_admin_token')).toBeNull();

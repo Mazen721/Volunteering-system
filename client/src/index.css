@@ -32,6 +32,14 @@ body {
   box-shadow: 0 10px 30px rgba(31, 78, 121, 0.08);
 }
 
+/* News card hover/focus depth: this rule must live at the same (unlayered)
+   cascade level as .glass-card — Tailwind's layered shadow utilities would
+   otherwise lose to the .glass-card shadow above and never apply. */
+.news-card:hover,
+.news-card:focus-visible {
+  box-shadow: 0 20px 40px rgba(31, 78, 121, 0.18);
+}
+
 .glass-nav {
   background: rgba(31, 78, 121, 0.95);
   backdrop-filter: blur(10px);
