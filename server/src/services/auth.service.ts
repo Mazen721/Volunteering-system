@@ -4,6 +4,7 @@ import type { Faculty, InterestKey, UserRole, UserStatus } from '../constants/en
 import type { RegistrationSnapshot, UserLean } from '../models/User.js';
 import { User } from '../models/User.js';
 import { AppError } from '../utils/errors.js';
+import { signedUserPhotoPath } from '../utils/photoToken.js';
 import type {
   DemoLoginInput,
   LoginInput,
@@ -23,6 +24,13 @@ export interface PublicUser {
   rejectionReason: string | null;
   lastLoginAt: string | null;
   photoUrl: string | null;
+  /**
+   * Signed render URLs (photo-loading fix): native <img> src values whose
+   * `?t=` capability token binds the current photoVersion. Null without a
+   * photo. avatarThumbSrc is the 128px derivative for small surfaces.
+   */
+  avatarSrc: string | null;
+  avatarThumbSrc: string | null;
   hasPhoto: boolean;
   photoVersion: number;
   photoRemovedNoticeAt: string | null;
@@ -60,6 +68,10 @@ export function serializeUser(user: UserLean): PublicUser {
     rejectionReason: user.rejectionReason ?? null,
     lastLoginAt: user.lastLoginAt ? user.lastLoginAt.toISOString() : null,
     photoUrl: hasPhoto ? `/api/users/${user._id.toString()}/photo?v=${photoVersion}` : null,
+    avatarSrc: hasPhoto ? signedUserPhotoPath(user._id.toString(), photoVersion) : null,
+    avatarThumbSrc: hasPhoto
+      ? signedUserPhotoPath(user._id.toString(), photoVersion, true)
+      : null,
     hasPhoto,
     photoVersion,
     photoRemovedNoticeAt: user.photoRemovedNoticeAt

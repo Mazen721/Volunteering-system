@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowLeft, CalendarDays, Newspaper, Sparkles } from 'lucide-react';
+import { resolveApiUrl } from '../../api/client';
 import { AR } from '../../constants/ar';
-import { useNewsPhoto } from '../../hooks/useNews';
 import type { NewsListItemDTO } from '../../types';
 import { formatDateAr } from '../../utils/format';
 
@@ -16,16 +16,18 @@ interface NewsCardProps {
 
 /**
  * News summary card: the WHOLE card is the link to the detail page (FR-001).
- * The photo loads through the authenticated blob mechanism (useNewsPhoto) —
- * never as a bare <img src={photoUrl}> — at a fixed 16/10 aspect (FR-019),
- * with the item's title as its alt text and the date as real ar-EG text.
- * All text renders as plain text only (FR-024).
+ * The photo is a native <img> on the signed render URL (photo-loading fix):
+ * the browser loads it in parallel with the page and reuses its HTTP cache
+ * on refresh — no JS blob fetch. It renders at a fixed 16/10 aspect
+ * (FR-019) over the brand placeholder, fading in on load, with the item's
+ * title as its alt text and the date as real ar-EG text. All text renders
+ * as plain text only (FR-024).
  */
 export function NewsCard({ item, variant = 'full', showNewestBadge = true }: NewsCardProps) {
   // Cards load the 640px thumbnail variant, never the full-size photo; the
   // detail page keeps the full body (Part D perf fix).
-  const objectUrl = useNewsPhoto(item.photoThumbUrl ?? item.photoUrl);
-  const [loadedUrl, setLoadedUrl] = useState<string | null>(null);
+  const photoSrc = resolveApiUrl(item.photoThumbSrc);
+  const [loaded, setLoaded] = useState(false);
   const compact = variant === 'compact';
 
   return (
@@ -35,27 +37,23 @@ export function NewsCard({ item, variant = 'full', showNewestBadge = true }: New
     >
       <div className="relative shrink-0 overflow-hidden bg-mnu-700">
         {/* Brand-toned placeholder layer: reserves the fixed 16/10 frame and
-            stays visible until the blob arrives, so a refresh never shows an
-            empty white box; the photo then fades in over it (Part D). */}
+            stays visible until the photo paints, so a refresh never shows
+            an empty white box; the photo then fades in over it. */}
         <div
           aria-hidden="true"
           className="absolute inset-0 flex items-center justify-center bg-gradient-to-br from-mnu-700 via-mnu-600 to-mnu-500"
         >
           <Newspaper className="h-10 w-10 text-white/40" />
         </div>
-        {objectUrl ? (
-          <img
-            src={objectUrl}
-            alt={item.title}
-            loading="lazy"
-            onLoad={() => setLoadedUrl(objectUrl)}
-            className={`relative aspect-[16/10] w-full object-cover motion-safe:transition motion-safe:duration-300 motion-safe:group-hover:scale-[1.04] motion-safe:group-focus-visible:scale-[1.04] ${
-              loadedUrl === objectUrl ? 'opacity-100' : 'opacity-0'
-            }`}
-          />
-        ) : (
-          <div aria-hidden="true" className="relative aspect-[16/10] w-full" />
-        )}
+        <img
+          src={photoSrc}
+          alt={item.title}
+          loading="lazy"
+          onLoad={() => setLoaded(true)}
+          className={`relative aspect-[16/10] w-full object-cover motion-safe:transition motion-safe:duration-300 motion-safe:group-hover:scale-[1.04] motion-safe:group-focus-visible:scale-[1.04] ${
+            loaded ? 'opacity-100' : 'opacity-0'
+          }`}
+        />
         {showNewestBadge && item.isNewest && (
           <span className="absolute top-3 z-10 inset-inline-start-3 inline-flex items-center gap-1.5 rounded-full bg-mnu-gold px-3 py-1.5 text-[11px] font-black text-[#231a00] shadow">
             <Sparkles className="h-3.5 w-3.5" />

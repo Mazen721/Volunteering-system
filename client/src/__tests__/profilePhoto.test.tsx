@@ -27,11 +27,6 @@ import { AR } from '../constants/ar';
 import { FACULTIES } from '../constants/enums';
 import type { Application, AuthUser, StudentDashboardSummary, Volunteer } from '../types';
 import { getAvatarIdentity, AVATAR_PALETTE } from '../utils/avatar';
-import {
-  clearPhotoBlobCache,
-  fetchPhotoObjectUrl,
-  getPhotoBlobCacheSize,
-} from '../utils/photoBlobCache';
 
 // ── Shared setup (this file grows in P-2/P-3: keep fixtures/handlers here) ──
 
@@ -39,8 +34,20 @@ const API_BASE = 'http://localhost:5000/api';
 const FACULTY_A = FACULTIES[0];
 const TOKEN = 'profile-photo-test-token';
 
-function buildUser(overrides: Partial<AuthUser> = {}): AuthUser {
+// Signed render URLs (photo-loading fix) derived from a fixture's plain
+// photoUrl, mirroring what the server DTO builders mint: the token binds
+// the user id + photo version.
+function signedSrcFor(photoUrl: string | null): { avatarSrc: string | null; avatarThumbSrc: string | null } {
+  const match = photoUrl ? /\/api\/users\/([^/]+)\/photo\?v=(\d+)/.exec(photoUrl) : null;
+  if (!match) return { avatarSrc: null, avatarThumbSrc: null };
   return {
+    avatarSrc: `/api/users/${match[1]}/photo?t=test-token-${match[1]}-v${match[2]}`,
+    avatarThumbSrc: `/api/users/${match[1]}/photo/thumb?t=test-token-${match[1]}-v${match[2]}`,
+  };
+}
+
+function buildUser(overrides: Partial<AuthUser> = {}): AuthUser {
+  const user: AuthUser = {
     id: 'user-1',
     email: 'user@mnu.edu.eg',
     fullName: 'أحمد محمد السيد',
@@ -58,11 +65,17 @@ function buildUser(overrides: Partial<AuthUser> = {}): AuthUser {
     rejectionReason: null,
     lastLoginAt: null,
     photoUrl: null,
+    avatarSrc: null,
+    avatarThumbSrc: null,
     hasPhoto: false,
     photoVersion: 0,
     photoRemovedNoticeAt: null,
     ...overrides,
   };
+  if (user.photoUrl && overrides.avatarSrc === undefined) {
+    Object.assign(user, signedSrcFor(user.photoUrl));
+  }
+  return user;
 }
 
 function buildSummary(): StudentDashboardSummary {
@@ -115,12 +128,14 @@ const server = setupServer(
       return HttpResponse.json({ message: 'رسالة خطأ من الخادم' }, { status: 400 });
     }
     const nextVersion = activeUser.photoVersion + 1;
+    const photoUrl = `/api/users/${activeUser.id}/photo?v=${nextVersion}`;
     return HttpResponse.json({
       user: {
         ...activeUser,
         hasPhoto: true,
         photoVersion: nextVersion,
-        photoUrl: `/api/users/${activeUser.id}/photo?v=${nextVersion}`,
+        photoUrl,
+        ...signedSrcFor(photoUrl),
       },
     });
   }),
@@ -135,6 +150,8 @@ const server = setupServer(
         hasPhoto: false,
         photoVersion: activeUser.photoVersion + 1,
         photoUrl: null,
+        avatarSrc: null,
+        avatarThumbSrc: null,
       },
     });
   }),
@@ -203,7 +220,6 @@ beforeAll(() => {
 
 afterEach(() => {
   server.resetHandlers();
-  clearPhotoBlobCache();
   localStorage.clear();
   activeUser = null;
   putPhotoCalls = 0;
@@ -231,67 +247,38 @@ function renderAppAt(route: string, user: AuthUser) {
   return render(<App />);
 }
 
-// ── T032: shared blob cache ─────────────────────────────────────────────────
+// ── T032: signed-URL photo rendering (photo-loading fix) ────────────────────
 
-describe('Shared photo blob cache (T032)', () => {
-  it('requests_the_photo_through_the_authenticated_client_and_renders_an_object_url', async () => {
-    setStoredToken(TOKEN);
-    render(<Avatar name="أحمد محمد" photoUrl="/api/users/user-9/photo?v=1" />);
+describe('Avatar signed rendering (T032)', () => {
+  it('renders_a_native_img_immediately_on_the_resolved_signed_url', () => {
+    render(
+      <Avatar
+        name="أحمد محمد"
+        src="/api/users/user-9/photo/thumb?t=test-token-user-9-v1"
+      />
+    );
 
-    const avatar = await screen.findByRole('img', { name: 'أحمد محمد' });
+    const avatar = screen.getByRole('img', { name: 'أحمد محمد' });
     const img = avatar.querySelector('img');
     expect(img).not.toBeNull();
-    expect(img?.getAttribute('src')).toMatch(/^blob:mock-/);
-    const request = photoRequests.find((entry) => entry.id === 'user-9');
-    expect(request?.authorization).toBe(`Bearer ${TOKEN}`);
+    // The src is the absolute signed URL, present synchronously — the
+    // browser loads it; no blob fetch, no object URL, no client request
+    // through the API client (the MSW photo route records nothing).
+    expect(img?.getAttribute('src')).toBe(
+      'http://localhost:5000/api/users/user-9/photo/thumb?t=test-token-user-9-v1'
+    );
+    expect(photoRequests).toHaveLength(0);
   });
 
-  it('revalidates_with_if_none_match_and_a_304_reuses_the_cached_object_url', async () => {
-    setStoredToken(TOKEN);
-    const first = await fetchPhotoObjectUrl('/api/users/user-2/photo?v=1');
-    expect(first).toMatch(/^blob:mock-/);
-    expect(createdObjectUrls).toHaveLength(1);
-
-    const second = await fetchPhotoObjectUrl('/api/users/user-2/photo?v=1');
-    expect(second).toBe(first);
-    expect(createdObjectUrls).toHaveLength(1);
-    expect(photoRequests).toHaveLength(2);
-    expect(photoRequests[1].ifNoneMatch).toBe('"etag-user-2-v1"');
-  });
-
-  it('a_changed_version_fetches_fresh_bytes_under_a_new_object_url', async () => {
-    setStoredToken(TOKEN);
-    const v1 = await fetchPhotoObjectUrl('/api/users/user-3/photo?v=1');
-    const v2 = await fetchPhotoObjectUrl('/api/users/user-3/photo?v=2');
-    expect(v1).toMatch(/^blob:mock-/);
-    expect(v2).toMatch(/^blob:mock-/);
-    expect(v2).not.toBe(v1);
-    expect(getPhotoBlobCacheSize()).toBe(2);
-  });
-
-  it('unmount_does_not_revoke_a_cached_entry', async () => {
-    setStoredToken(TOKEN);
-    const view = render(<Avatar name="أحمد محمد" photoUrl="/api/users/user-4/photo?v=1" />);
-    const avatar = await screen.findByRole('img', { name: 'أحمد محمد' });
-    const src = avatar.querySelector('img')?.getAttribute('src');
-    expect(src).toMatch(/^blob:mock-/);
-
-    view.unmount();
-    expect(revokedObjectUrls).not.toContain(src);
-    expect(getPhotoBlobCacheSize()).toBe(1);
-  });
-
-  it('evicts_the_least_recently_used_entry_beyond_150_and_revokes_its_url', async () => {
-    setStoredToken(TOKEN);
-    const urls: string[] = [];
-    for (let index = 1; index <= 151; index += 1) {
-      const url = await fetchPhotoObjectUrl(`/api/users/evict-${index}/photo?v=1`);
-      expect(url).toMatch(/^blob:mock-/);
-      urls.push(url as string);
-    }
-    expect(getPhotoBlobCacheSize()).toBe(150);
-    expect(revokedObjectUrls).toContain(urls[0]);
-    expect(revokedObjectUrls).not.toContain(urls[150]);
+  it('never_shows_initials_while_a_photo_is_loading', () => {
+    render(
+      <Avatar name="أحمد محمد" src="/api/users/user-9/photo/thumb?t=test-token-user-9-v1" />
+    );
+    const avatar = screen.getByRole('img', { name: 'أحمد محمد' });
+    // jsdom never fires img load, so this IS the loading state: the circle
+    // holds the calm placeholder + the (invisible) img — no initials text.
+    expect(avatar.textContent).toBe('');
+    expect(avatar.querySelector('img')).not.toBeNull();
   });
 });
 
@@ -341,42 +328,38 @@ describe('Avatar identity derivation (T033)', () => {
 // ── T034: Avatar + Navbar ───────────────────────────────────────────────────
 
 describe('Avatar component (T034)', () => {
-  it('shows_initials_while_loading_then_the_photo_when_loaded', async () => {
-    setStoredToken(TOKEN);
-    render(<Avatar name="أحمد الشاذلي" photoUrl="/api/users/user-5/photo?v=1" />);
+  it('renders_the_photo_img_right_away_with_no_initials_flash', () => {
+    render(<Avatar name="أحمد الشاذلي" src="/api/users/user-5/photo?t=test-token-user-5-v1" />);
 
     const avatar = screen.getByRole('img', { name: 'أحمد الشاذلي' });
-    expect(avatar.textContent).toBe('أش');
-    expect(avatar.querySelector('img')).toBeNull();
-
-    await waitFor(() => {
-      expect(avatar.querySelector('img')).not.toBeNull();
-    });
-    expect(avatar.querySelector('img')?.getAttribute('src')).toMatch(/^blob:mock-/);
-  });
-
-  it('shows_initials_on_fetch_failure_and_never_an_http_img', async () => {
-    setStoredToken(TOKEN);
-    failingPhotoIds.add('user-broken');
-    const { container } = render(
-      <Avatar name="أحمد الشاذلي" photoUrl="/api/users/user-broken/photo?v=1" />
+    const img = avatar.querySelector('img');
+    expect(img).not.toBeNull();
+    expect(img?.getAttribute('src')).toBe(
+      'http://localhost:5000/api/users/user-5/photo?t=test-token-user-5-v1'
     );
+    expect(avatar.textContent).toBe('');
+  });
 
-    await waitFor(() => {
-      expect(photoRequests.some((entry) => entry.id === 'user-broken')).toBe(true);
-    });
+  it('falls_back_to_initials_only_after_the_photo_fails_to_load', () => {
+    render(
+      <Avatar name="أحمد الشاذلي" src="/api/users/user-broken/photo?t=test-token-user-broken-v1" />
+    );
+    const avatar = screen.getByRole('img', { name: 'أحمد الشاذلي' });
+    const img = avatar.querySelector('img');
+    expect(img).not.toBeNull();
+    expect(avatar.textContent).toBe('');
+
+    fireEvent.error(img as HTMLImageElement);
+
+    expect(avatar.querySelector('img')).toBeNull();
+    expect(avatar.textContent).toBe('أش');
+  });
+
+  it('a_null_src_renders_initials_and_no_img', async () => {
+    render(<Avatar name="أحمد الشاذلي" src={null} />);
     const avatar = screen.getByRole('img', { name: 'أحمد الشاذلي' });
     expect(avatar.textContent).toBe('أش');
     expect(avatar.querySelector('img')).toBeNull();
-    for (const img of container.querySelectorAll('img')) {
-      expect(img.getAttribute('src') ?? '').not.toMatch(/^https?:/);
-    }
-  });
-
-  it('a_null_photo_url_renders_initials_and_issues_no_request', async () => {
-    render(<Avatar name="أحمد الشاذلي" photoUrl={null} />);
-    const avatar = screen.getByRole('img', { name: 'أحمد الشاذلي' });
-    expect(avatar.textContent).toBe('أش');
     await Promise.resolve();
     expect(photoRequests).toHaveLength(0);
   });
@@ -1018,7 +1001,7 @@ describe('Own-photo removal and moderation banner (T046)', () => {
 const FACULTY_B = FACULTIES[1];
 
 function buildVolunteerRow(overrides: Partial<Volunteer> = {}): Volunteer {
-  return {
+  const row: Volunteer = {
     _id: 'vol-doc-1',
     volunteerId: '20260001',
     fullName: 'أحمد محمد السيد',
@@ -1032,14 +1015,20 @@ function buildVolunteerRow(overrides: Partial<Volunteer> = {}): Volunteer {
     eligible: false,
     linkedUserId: 'user-vol-1',
     photoUrl: null,
+    avatarSrc: null,
+    avatarThumbSrc: null,
     hasPhoto: false,
     photoVersion: 0,
     ...overrides,
   };
+  if (row.photoUrl && overrides.avatarSrc === undefined) {
+    Object.assign(row, signedSrcFor(row.photoUrl));
+  }
+  return row;
 }
 
 function buildApplicationRow(overrides: Partial<Application> = {}): Application {
-  return {
+  const row: Application = {
     _id: 'app-1',
     opportunity: 'opp-1',
     volunteer: {
@@ -1062,10 +1051,18 @@ function buildApplicationRow(overrides: Partial<Application> = {}): Application 
     createdAt: '2026-11-01T10:00:00.000Z',
     updatedAt: '2026-11-01T10:00:00.000Z',
     userPhotoUrl: null,
+    userAvatarSrc: null,
+    userAvatarThumbSrc: null,
     userHasPhoto: false,
     userPhotoVersion: 0,
     ...overrides,
   };
+  if (row.userPhotoUrl && overrides.userAvatarSrc === undefined) {
+    const signed = signedSrcFor(row.userPhotoUrl);
+    row.userAvatarSrc = signed.avatarSrc;
+    row.userAvatarThumbSrc = signed.avatarThumbSrc;
+  }
+  return row;
 }
 
 function hexToRgb(hex: string): string {
@@ -1123,6 +1120,7 @@ function moderationHandlers(store: ModerationStore) {
         target.photoVersion += 1;
         target.hasPhoto = true;
         target.photoUrl = `/api/users/${target.id}/photo?v=${target.photoVersion}`;
+        Object.assign(target, signedSrcFor(target.photoUrl));
         return HttpResponse.json(
           { message: AR.profilePhoto.moderationConflict },
           { status: 409 }
@@ -1130,6 +1128,8 @@ function moderationHandlers(store: ModerationStore) {
       }
       target.hasPhoto = false;
       target.photoUrl = null;
+      target.avatarSrc = null;
+      target.avatarThumbSrc = null;
       target.photoVersion += 1;
       return HttpResponse.json({ message: 'تمت إزالة الصورة الشخصية' });
     }),
@@ -1185,8 +1185,8 @@ describe('List surfaces render avatars (T053)', () => {
     await waitFor(() => {
       expect(avatarIdentityIn(photoRow, 'أحمد محمد السيد').img).not.toBeNull();
     });
-    expect(avatarIdentityIn(photoRow, 'أحمد محمد السيد').img?.getAttribute('src')).toMatch(
-      /^blob:mock-/
+    expect(avatarIdentityIn(photoRow, 'أحمد محمد السيد').img?.getAttribute('src')).toBe(
+      'http://localhost:5000/api/users/user-vol-1/photo/thumb?t=test-token-user-vol-1-v2'
     );
 
     const plain = avatarIdentityIn(rowOf('سارة محمود حسن'), 'سارة محمود حسن');
@@ -1519,6 +1519,8 @@ describe('Moderation UI (T055)', () => {
           ...profileVolunteer,
           hasPhoto: false,
           photoUrl: null,
+          avatarSrc: null,
+          avatarThumbSrc: null,
           photoVersion: (profileVolunteer.photoVersion ?? 0) + 1,
         };
         return HttpResponse.json({ message: 'تمت إزالة الصورة الشخصية' });
@@ -1667,7 +1669,11 @@ describe('Payload hygiene (T056)', () => {
       expect(serialized, label).not.toContain('"photo":');
       const references = serialized.match(/\/api\/users\/[^"\\]+/g) ?? [];
       for (const reference of references) {
-        expect(reference, `${label}: ${reference}`).toMatch(/\/photo\?v=\d+$/);
+        // Every reference is version-bound: either the plain ?v= form or a
+        // signed ?t= capability URL (photo-loading fix).
+        expect(reference, `${label}: ${reference}`).toMatch(
+          /\/photo(\/thumb)?\?(v=\d+|t=test-token-)/
+        );
       }
     }
 
@@ -1677,5 +1683,10 @@ describe('Payload hygiene (T056)', () => {
     expect(JSON.stringify(fixtures.usersList)).toContain('?v=2');
     expect(JSON.stringify(fixtures.volunteersList)).toContain('?v=2');
     expect(JSON.stringify(fixtures.applicants)).toContain('?v=1');
+    // …and the signed render URLs ride along in the same payloads.
+    expect(JSON.stringify(fixtures.session)).toContain('?t=test-token-user-1-v3');
+    expect(JSON.stringify(fixtures.applicants)).toContain(
+      '?t=test-token-user-vol-1-v1'
+    );
   });
 });

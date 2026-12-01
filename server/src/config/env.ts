@@ -16,6 +16,8 @@ export interface AppEnv {
   adminEmail: string;
   adminPassword: string;
   allowedEmailDomains: string[];
+  /** Optional dedicated secret for signed photo URLs; falls back to jwtSecret. */
+  photoTokenSecret?: string;
 }
 
 const DEFAULT_ALLOWED_EMAIL_DOMAINS = ['mnu.edu.eg'];
@@ -77,6 +79,7 @@ export function validateEnv(rawEnv: Record<string, string | undefined>): AppEnv 
     adminEmail: rawEnv.ADMIN_EMAIL!.trim(),
     adminPassword,
     allowedEmailDomains: resolveAllowedEmailDomains(rawEnv.ALLOWED_EMAIL_DOMAINS),
+    photoTokenSecret: rawEnv.PHOTO_TOKEN_SECRET?.trim() || undefined,
   };
 }
 

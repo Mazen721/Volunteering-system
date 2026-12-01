@@ -46,14 +46,14 @@ function VolunteerRow({
   // After a moderation removal this row renders initials immediately, without
   // waiting for the parent refetch (T051).
   const hasPhoto = !photoRemoved && Boolean(volunteer.hasPhoto);
-  const photoUrl = photoRemoved ? null : (volunteer.photoUrl ?? null);
+  const avatarSrc = photoRemoved ? null : (volunteer.avatarThumbSrc ?? null);
 
   return (
     <tr className="hover:bg-slate-50/80 transition">
       <td className="p-4 font-bold text-slate-600 whitespace-nowrap">{volunteer.volunteerId}</td>
       <td className="p-4 font-bold text-slate-800">
         <span className="inline-flex items-center gap-2.5">
-          <Avatar name={volunteer.fullName} photoUrl={photoUrl} size={32} />
+          <Avatar name={volunteer.fullName} src={avatarSrc} size={32} />
           <Link
             to={`/volunteers/${encodeURIComponent(volunteer.volunteerId)}`}
             className="hover:text-mnu-500 transition font-black"

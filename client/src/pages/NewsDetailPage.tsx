@@ -1,8 +1,10 @@
+import { useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { ArrowRight, CalendarDays, ExternalLink, Info, Newspaper, XCircle } from 'lucide-react';
 import { Navbar } from '../components/Navbar';
 import { AR } from '../constants/ar';
-import { useNewsDetail, useNewsPhoto } from '../hooks/useNews';
+import { resolveApiUrl } from '../api/client';
+import { useNewsDetail } from '../hooks/useNews';
 import { formatDateAr } from '../utils/format';
 
 /** «المصدر» label: the Facebook wording only for facebook.com hosts (FR-003). */
@@ -17,29 +19,32 @@ function sourceLabel(sourceUrl: string): string {
   }
 }
 
-function DetailPhoto({ photoUrl, title }: { photoUrl: string; title: string }) {
-  const objectUrl = useNewsPhoto(photoUrl);
-  if (!objectUrl) {
-    return (
+function DetailPhoto({ photoSrc, title }: { photoSrc: string; title: string }) {
+  const [loaded, setLoaded] = useState(false);
+  return (
+    <div className="relative overflow-hidden bg-mnu-700">
+      {/* Brand placeholder reserves the frame until the photo paints. */}
       <div
         aria-hidden="true"
-        className="flex h-56 w-full items-center justify-center bg-mnu-700 sm:h-72"
+        className="absolute inset-0 flex items-center justify-center bg-mnu-700"
       >
         <Newspaper className="h-12 w-12 text-white/40" />
       </div>
-    );
-  }
-  return (
-    <img
-      src={objectUrl}
-      alt={title}
-      className="h-56 w-full object-cover sm:h-80 sm:max-h-96"
-    />
+      <img
+        src={resolveApiUrl(photoSrc)}
+        alt={title}
+        onLoad={() => setLoaded(true)}
+        className={`relative h-56 w-full object-cover sm:h-80 sm:max-h-96 motion-safe:transition-opacity motion-safe:duration-300 ${
+          loaded ? 'opacity-100' : 'opacity-0'
+        }`}
+      />
+    </div>
   );
 }
 
 /**
- * News detail page: full-width photo (blob mechanism, capped height), ar-EG
+ * News detail page: full-width photo (native <img> on the signed render
+ * URL, capped height), ar-EG
  * date, title, the excerpt notice pinned directly under the header block and
  * before the body (FR-016), the body as PLAIN TEXT with line breaks preserved
  * and over-long unbroken strings broken (FR-019/FR-024 — never HTML), the
@@ -119,7 +124,7 @@ export function NewsDetailPage() {
 
         {status === 'success' && item && (
           <article className="glass-card overflow-hidden rounded-3xl">
-            <DetailPhoto photoUrl={item.photoUrl} title={item.title} />
+            <DetailPhoto photoSrc={item.photoSrc} title={item.title} />
             <div className="space-y-4 p-6 sm:p-8">
               <header className="space-y-3">
                 <span className="inline-flex w-fit items-center gap-1.5 rounded-full bg-mnu-50 px-3 py-1.5 text-xs font-bold text-mnu-600">

@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import mongoose from 'mongoose';
+import sharp from 'sharp';
 import {
   NEWS_IMAGE_JPEG_QUALITY,
   PHOTO_READ_BULK_ALERT_THRESHOLD,
@@ -14,6 +15,7 @@ import type {
 import { User } from '../models/User.js';
 import type { UserLean } from '../models/User.js';
 import { AppError } from '../utils/errors.js';
+import { signedUserPhotoPath } from '../utils/photoToken.js';
 import type { ModerationRemoveInput } from '../validators/profilePhoto.schema.js';
 import type { PublicUser } from './auth.service.js';
 import { serializeUser } from './auth.service.js';
@@ -39,7 +41,14 @@ export interface UserPhotoImage {
   contentType: string;
   body: Buffer;
   etag: string;
+  /** The owner's current photoVersion — the signed-URL version binding. */
+  photoVersion: number;
 }
+
+/** Avatar thumbnail width (photo-loading fix): pill/list avatars render at
+ * 32–56px, so a 128px derivative covers retina without the full body. */
+export const AVATAR_THUMB_WIDTH = 128;
+const AVATAR_THUMB_JPEG_QUALITY = 78;
 
 /** SHA-256 hex of a stored avatar data URL (audit hash, never the bytes). */
 export function hashStoredPhoto(dataUrl: string): string {
@@ -265,8 +274,8 @@ export async function getUserPhotoImage(id: string): Promise<UserPhotoImage | nu
     return null;
   }
   const user = await User.findById(id)
-    .select('+photo status hasPhoto')
-    .lean<{ photo?: string; status: string; hasPhoto: boolean }>();
+    .select('+photo status hasPhoto photoVersion')
+    .lean<{ photo?: string; status: string; hasPhoto: boolean; photoVersion?: number }>();
   if (!user || user.status !== 'active' || !user.hasPhoto || !user.photo) {
     return null;
   }
@@ -279,7 +288,45 @@ export async function getUserPhotoImage(id: string): Promise<UserPhotoImage | nu
     return null;
   }
   const etag = `"${createHash('sha256').update(user.photo).digest('hex').slice(0, 32)}"`;
-  return { contentType: 'image/jpeg', body, etag };
+  return { contentType: 'image/jpeg', body, etag, photoVersion: user.photoVersion ?? 0 };
+}
+
+/**
+ * 128px avatar thumbnail (photo-loading fix): same sharp derivative
+ * pattern as the news thumb — produced from the stored 256×256 photo,
+ * cached in-process keyed by the SOURCE photo's ETag (a replacement mints
+ * a new source ETag, so a stale thumb is unreachable).
+ */
+const AVATAR_THUMB_CACHE_MAX_ENTRIES = 50;
+const avatarThumbCache = new Map<string, UserPhotoImage>();
+
+export async function getUserPhotoThumbImage(id: string): Promise<UserPhotoImage | null> {
+  const source = await getUserPhotoImage(id);
+  if (!source) {
+    return null;
+  }
+  const cached = avatarThumbCache.get(source.etag);
+  if (cached) {
+    return cached;
+  }
+  const body = await sharp(source.body)
+    .resize({ width: AVATAR_THUMB_WIDTH, withoutEnlargement: true })
+    .jpeg({ quality: AVATAR_THUMB_JPEG_QUALITY })
+    .toBuffer();
+  const etag = `"${createHash('sha256').update(body).digest('hex').slice(0, 32)}"`;
+  const thumb: UserPhotoImage = {
+    contentType: 'image/jpeg',
+    body,
+    etag,
+    photoVersion: source.photoVersion,
+  };
+  avatarThumbCache.set(source.etag, thumb);
+  while (avatarThumbCache.size > AVATAR_THUMB_CACHE_MAX_ENTRIES) {
+    const oldestKey = avatarThumbCache.keys().next().value as string | undefined;
+    if (oldestKey === undefined) break;
+    avatarThumbCache.delete(oldestKey);
+  }
+  return thumb;
 }
 
 interface PhotoReadDayBucket {
@@ -326,6 +373,9 @@ export function recordPhotoRead(reader: PublicUser, targetId: string): void {
 
 export interface ApplicantPhotoStamp {
   userPhotoUrl: string | null;
+  /** Signed native-<img> render URLs (photo-loading fix). */
+  userAvatarSrc: string | null;
+  userAvatarThumbSrc: string | null;
   userHasPhoto: boolean;
   userPhotoVersion: number;
 }
@@ -372,6 +422,8 @@ export async function attachApplicantPhotos<T extends { user?: unknown }>(
     return {
       ...row,
       userPhotoUrl: hasPhoto ? `/api/users/${id}/photo?v=${photoVersion}` : null,
+      userAvatarSrc: hasPhoto ? signedUserPhotoPath(id, photoVersion) : null,
+      userAvatarThumbSrc: hasPhoto ? signedUserPhotoPath(id, photoVersion, true) : null,
       userHasPhoto: hasPhoto,
       userPhotoVersion: photoVersion,
     };

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { AlertCircle, ArrowRight, Download, ImagePlus, RefreshCw, Save, Trash2 } from 'lucide-react';
-import { extractApiErrorMessage } from '../api/client';
+import { extractApiErrorMessage, resolveApiUrl } from '../api/client';
 import {
   checkNewsSourceExists,
   createNewsItem,
@@ -15,7 +15,7 @@ import { Navbar } from '../components/Navbar';
 import { AR } from '../constants/ar';
 import type { NewsFetchWarningCode } from '../constants/enums';
 import { useToast } from '../context/toastContext';
-import { useNewsDetail, useNewsPhoto } from '../hooks/useNews';
+import { useNewsDetail } from '../hooks/useNews';
 import type {
   NewsCreatePayload,
   NewsDetailDTO,
@@ -147,8 +147,11 @@ function NewsForm({ id, initialItem }: NewsFormProps) {
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
-  const existingObjectUrl = useNewsPhoto(isEdit ? (initialItem?.photoUrl ?? null) : null);
-  const previewSrc = newPhoto ?? existingObjectUrl;
+  // The stored photo previews through its signed render URL (native <img>,
+  // photo-loading fix); a freshly picked photo previews as its data URL.
+  const existingSrc =
+    isEdit && initialItem ? resolveApiUrl(initialItem.photoSrc) : null;
+  const previewSrc = newPhoto ?? existingSrc;
 
   async function handleFetch() {
     const url = fetchUrl.trim();

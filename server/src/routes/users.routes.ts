@@ -8,10 +8,16 @@ import { validateBody } from '../middleware/validate.js';
 import type { PublicUser } from '../services/auth.service.js';
 import {
   getUserPhotoImage,
+  getUserPhotoThumbImage,
   moderateRemovePhoto,
   recordPhotoRead,
   writeProfilePhotoAuditRecord,
 } from '../services/profilePhoto.service.js';
+import type { UserPhotoImage } from '../services/profilePhoto.service.js';
+import {
+  createPhotoAccessGuard,
+  photoGrantVersionError,
+} from '../middleware/photoAccess.js';
 import type { UserListQuery } from '../services/user.service.js';
 import { createDeanAccount, listUsers, updateUserAccount } from '../services/user.service.js';
 import { AppError } from '../utils/errors.js';
@@ -22,6 +28,8 @@ import { createDeanSchema, updateUserSchema } from '../validators/user.schema.js
 
 export interface UsersRouterOptions {
   photoReadLimiter?: RequestHandler;
+  /** Generous per-IP limiter applied to signed-URL (token) photo reads. */
+  photoTokenReadLimiter?: RequestHandler;
 }
 
 const passThroughMiddleware: RequestHandler = (_req, _res, next) => next();
@@ -131,9 +139,83 @@ function withModerationErrorAudit(
   };
 }
 
+const PHOTO_NOT_FOUND_MESSAGE = 'الصورة غير موجودة';
+
+/**
+ * Shared avatar-bytes response (photo-loading fix): the signed-URL grant
+ * is bound to the owner's CURRENT photoVersion — a replaced/removed photo
+ * 404s old URLs; the response is HTTP-cacheable for an hour (private), so
+ * refreshes and repeat views come from the browser cache / a 304.
+ * Cross-Origin-Resource-Policy is set because the client origin differs
+ * from the API origin and helmet's same-origin default would block <img>.
+ */
+function sendUserPhoto(
+  req: express.Request,
+  res: express.Response,
+  image: UserPhotoImage | null
+): void {
+  if (!image) {
+    res.status(404).json({ message: PHOTO_NOT_FOUND_MESSAGE });
+    return;
+  }
+  const versionError = photoGrantVersionError(
+    req,
+    String(image.photoVersion),
+    PHOTO_NOT_FOUND_MESSAGE
+  );
+  if (versionError) {
+    res.status(versionError.statusCode).json({ message: versionError.message });
+    return;
+  }
+  if (req.user) {
+    recordPhotoRead(req.user, getRouteId(req));
+  }
+  res.setHeader('Content-Type', image.contentType);
+  res.setHeader('ETag', image.etag);
+  res.setHeader('Cache-Control', 'private, max-age=3600');
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Content-Security-Policy', "default-src 'none'; sandbox");
+  res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
+  if (req.headers['if-none-match'] === image.etag) {
+    res.status(304).end();
+    return;
+  }
+  res.send(image.body);
+}
+
+/** Composes two handlers into one (session guard chain for photo routes). */
+function composeHandlers(...handlers: RequestHandler[]): RequestHandler {
+  return (req, res, next) => {
+    let index = 0;
+    const run = (err?: unknown): void => {
+      if (err) {
+        next(err);
+        return;
+      }
+      const handler = handlers[index];
+      index += 1;
+      if (!handler) {
+        next();
+        return;
+      }
+      handler(req, res, run);
+    };
+    run();
+  };
+}
+
 export function createUsersRouter(options: UsersRouterOptions = {}): express.Router {
   const router = express.Router();
   const photoReadLimiter = options.photoReadLimiter ?? passThroughMiddleware;
+  const photoTokenReadLimiter = options.photoTokenReadLimiter ?? passThroughMiddleware;
+  // Dual-mode photo access (photo-loading fix): Bearer sessions keep the
+  // exact existing chain (active account + per-user read limiter); token
+  // requests (native <img>) verify the signed capability + the IP limiter.
+  const photoAccess = createPhotoAccessGuard({
+    kind: 'user',
+    sessionGuard: composeHandlers(requireActiveAccount, photoReadLimiter),
+    tokenLimiter: photoTokenReadLimiter,
+  });
 
   router.get('/', requireRole('admin'), async (req, res) => {
     const payload = await listUsers(req.query as unknown as UserListQuery);
@@ -145,27 +227,17 @@ export function createUsersRouter(options: UsersRouterOptions = {}): express.Rou
     res.status(201).json(payload);
   });
 
-  // Photo bytes (003, contracts §4): any active member, any user id (Q3-B).
-  // Registered before PATCH /:id; the ?v= query is a client cache key only.
-  router.get('/:id/photo', requireActiveAccount, photoReadLimiter, async (req, res) => {
-    const id = getRouteId(req);
-    const image = await getUserPhotoImage(id);
-    if (!image) {
-      res.status(404).json({ message: 'الصورة غير موجودة' });
-      return;
-    }
-    recordPhotoRead(req.user as PublicUser, id);
-    res.setHeader('Content-Type', image.contentType);
-    res.setHeader('ETag', image.etag);
-    res.setHeader('Cache-Control', 'private, no-store');
-    res.setHeader('Vary', 'Authorization');
-    res.setHeader('X-Content-Type-Options', 'nosniff');
-    res.setHeader('Content-Security-Policy', "default-src 'none'; sandbox");
-    if (req.headers['if-none-match'] === image.etag) {
-      res.status(304).end();
-      return;
-    }
-    res.send(image.body);
+  // Photo bytes (003, contracts §4): any active member, any user id (Q3-B),
+  // via Bearer session — OR a signed capability token (photo-loading fix),
+  // which is what native <img> rendering uses. Registered before PATCH /:id.
+  router.get('/:id/photo', photoAccess, async (req, res) => {
+    sendUserPhoto(req, res, await getUserPhotoImage(getRouteId(req)));
+  });
+
+  // 128px thumbnail variant: identical access and ETag/304 contract — only
+  // the body is smaller (pill/list avatars render at 32–56px).
+  router.get('/:id/photo/thumb', photoAccess, async (req, res) => {
+    sendUserPhoto(req, res, await getUserPhotoThumbImage(getRouteId(req)));
   });
 
   // Moderation removal (003, contracts §5): admin only, version-targeted.

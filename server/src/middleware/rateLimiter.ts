@@ -22,6 +22,7 @@ export interface RateLimiterOverrides {
   report?: Partial<RateLimitWindowConfig>;
   photoUpload?: Partial<RateLimitWindowConfig>;
   photoRead?: Partial<RateLimitWindowConfig>;
+  photoTokenRead?: Partial<RateLimitWindowConfig>;
 }
 
 export interface AppRateLimiters {
@@ -33,6 +34,7 @@ export interface AppRateLimiters {
   report: RequestHandler;
   photoUpload: RequestHandler;
   photoRead: RequestHandler;
+  photoTokenRead: RequestHandler;
 }
 
 const DEFAULT_LOGIN_CONFIG: RateLimitWindowConfig = {
@@ -91,6 +93,16 @@ const DEFAULT_PHOTO_UPLOAD_CONFIG: RateLimitWindowConfig = {
 const DEFAULT_PHOTO_READ_CONFIG: RateLimitWindowConfig = {
   windowMs: 3_600_000,
   limit: PHOTO_READ_RATE_PER_USER,
+};
+
+// Signed-URL photo reads (photo-loading fix) carry no session, so they are
+// keyed by IP — and deliberately generous: a campus NAT address fronts
+// hundreds of students, and the Cache-Control max-age on photo responses
+// means most repeat views never reach the server at all. This limiter is a
+// flood guard, not a per-user quota.
+const DEFAULT_PHOTO_TOKEN_READ_CONFIG: RateLimitWindowConfig = {
+  windowMs: 3_600_000,
+  limit: 6000,
 };
 
 const PHOTO_RATE_LIMIT_MESSAGE = 'محاولات كثيرة — حاول مرة أخرى لاحقاً';
@@ -227,5 +239,11 @@ export function createAppRateLimiters(overrides: RateLimiterOverrides = {}): App
       message: { message: PHOTO_RATE_LIMIT_MESSAGE },
       keyGenerator: photoUserKey,
     }),
+    // Default express-rate-limit keying is per IP (req.ip, proxy-aware).
+    photoTokenRead: buildRateLimiter(
+      DEFAULT_PHOTO_TOKEN_READ_CONFIG,
+      overrides.photoTokenRead,
+      PHOTO_RATE_LIMIT_MESSAGE
+    ),
   };
 }

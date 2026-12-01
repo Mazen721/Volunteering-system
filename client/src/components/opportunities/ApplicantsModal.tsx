@@ -262,7 +262,7 @@ function ApplicantsContent({ opportunityId, isClosed }: ApplicantsContentProps) 
                           name={
                             applicant?.fullName ?? AR.opportunities.applicants.unknownVolunteer
                           }
-                          photoUrl={application.userPhotoUrl ?? null}
+                          src={application.userAvatarThumbSrc ?? null}
                           size={32}
                         />
                         <span>

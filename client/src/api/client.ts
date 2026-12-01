@@ -4,6 +4,17 @@ import { AR } from '../constants/ar';
 const TOKEN_STORAGE_KEY = 'mnu_admin_token';
 export const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
 
+/**
+ * Resolves an API path (as returned in DTOs, e.g. a signed photo URL
+ * `/api/news/<id>/photo?t=…`) to an absolute URL a native <img> can load.
+ * API_BASE_URL already ends with `/api`, so the prefix is not duplicated.
+ * Absolute URLs pass through untouched (photo-loading fix).
+ */
+export function resolveApiUrl(path: string): string {
+  if (/^https?:\/\//i.test(path)) return path;
+  return `${API_BASE_URL}${path.replace(/^\/api(?=\/)/, '')}`;
+}
+
 let unauthorizedHandler: (() => void) | null = null;
 
 export function getStoredToken(): string | null {

@@ -105,7 +105,7 @@ export function LiveAttendeesTable({
                         <span className="inline-flex items-center gap-2.5">
                           <Avatar
                             name={volunteer?.fullName ?? AR.opportunities.live.unknownVolunteer}
-                            photoUrl={application.userPhotoUrl ?? null}
+                            src={application.userAvatarThumbSrc ?? null}
                             size={32}
                           />
                           <span>

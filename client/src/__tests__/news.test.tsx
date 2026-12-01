@@ -10,7 +10,6 @@ import { NewsCard } from '../components/news/NewsCard';
 import { getNavLinks } from '../components/navLinks';
 import { AR } from '../constants/ar';
 import { FACULTIES } from '../constants/enums';
-import { clearNewsPhotoCache, loadNewsPhotoObjectUrl } from '../hooks/useNews';
 import type {
   AuthUser,
   NewsDetailDTO,
@@ -54,6 +53,8 @@ function buildUser(overrides: Partial<AuthUser> = {}): AuthUser {
     rejectionReason: null,
     lastLoginAt: null,
     photoUrl: null,
+    avatarSrc: null,
+    avatarThumbSrc: null,
     hasPhoto: false,
     photoVersion: 0,
     photoRemovedNoticeAt: null,
@@ -96,6 +97,8 @@ function buildListItem(overrides: Partial<NewsListItemDTO> = {}): NewsListItemDT
     isExcerpt: false,
     photoUrl: `/api/news/${id}/photo`,
     photoThumbUrl: `/api/news/${id}/photo/thumb`,
+    photoSrc: `/api/news/${id}/photo?t=test-token-${id}`,
+    photoThumbSrc: `/api/news/${id}/photo/thumb?t=test-token-${id}`,
     isNewest: false,
     ...overrides,
   };
@@ -112,6 +115,7 @@ function buildDetail(overrides: Partial<NewsDetailDTO> = {}): NewsDetailDTO {
     sourceUrl: '',
     isExcerpt: false,
     photoUrl: `/api/news/${id}/photo`,
+    photoSrc: `/api/news/${id}/photo?t=test-token-${id}`,
     createdAt: '2026-11-19T12:00:00.000Z',
     updatedAt: '2026-11-19T12:00:00.000Z',
     ...overrides,
@@ -197,6 +201,7 @@ const server = setupServer(
           sourceUrl: body.sourceUrl ?? '',
           isExcerpt: body.isExcerpt ?? false,
           photoUrl: '/api/news/news-created/photo',
+          photoSrc: '/api/news/news-created/photo?t=test-token-news-created',
           createdAt: '2026-11-19T12:00:00.000Z',
           updatedAt: '2026-11-19T12:00:00.000Z',
           createdBy: 'user-1',
@@ -216,6 +221,7 @@ const server = setupServer(
         ...(existing ?? buildDetail({ _id: id })),
         ...body,
         photoUrl: `/api/news/${id}/photo`,
+        photoSrc: `/api/news/${id}/photo?t=test-token-${id}`,
         createdBy: 'user-1',
         duplicateSource: false,
       },
@@ -275,30 +281,12 @@ const server = setupServer(
   })
 );
 
-// ── Object URL stubs (jsdom has none) ───────────────────────────────────────
-
-let objectUrlCounter = 0;
-const createdObjectUrls: string[] = [];
-const revokedObjectUrls: string[] = [];
-const originalCreateObjectURL = URL.createObjectURL;
-const originalRevokeObjectURL = URL.revokeObjectURL;
-
 beforeAll(() => {
-  URL.createObjectURL = vi.fn(() => {
-    objectUrlCounter += 1;
-    const url = `blob:mock-${objectUrlCounter}`;
-    createdObjectUrls.push(url);
-    return url;
-  });
-  URL.revokeObjectURL = vi.fn((url: string) => {
-    revokedObjectUrls.push(url);
-  });
   server.listen();
 });
 
 afterEach(() => {
   server.resetHandlers();
-  clearNewsPhotoCache();
   localStorage.clear();
   activeUser = null;
   listItems = [];
@@ -315,14 +303,10 @@ afterEach(() => {
   fetchPreviewRequests = [];
   fetchPreviewFixture = null;
   fetchPreviewError = null;
-  createdObjectUrls.length = 0;
-  revokedObjectUrls.length = 0;
   window.history.pushState({}, '', '/');
 });
 
 afterAll(() => {
-  URL.createObjectURL = originalCreateObjectURL;
-  URL.revokeObjectURL = originalRevokeObjectURL;
   server.close();
 });
 
@@ -371,7 +355,10 @@ describe('News listing (T045)', () => {
       .filter((link) => link.getAttribute('href') === '/news/news-1');
     expect(cardLinks).toHaveLength(1);
     const photo = await within(cardLinks[0]).findByRole('img', { name: 'الخبر الأحدث' });
-    expect(photo.getAttribute('src')).toMatch(/^blob:mock-/);
+    // Native <img> on the signed THUMB render URL (photo-loading fix).
+    expect(photo.getAttribute('src')).toBe(
+      'http://localhost:5000/api/news/news-1/photo/thumb?t=test-token-news-1'
+    );
   });
 
   it('shows_the_arabic_empty_state_when_total_is_zero', async () => {
@@ -425,10 +412,10 @@ describe('News cursor pagination (T046)', () => {
   });
 });
 
-// ── T047: the real blob photo mechanism ─────────────────────────────────────
+// ── T047: photos render as native <img> on signed URLs (photo-loading fix) ──
 
-describe('News photo blob mechanism (T047)', () => {
-  it('loads_the_card_photo_through_the_authenticated_client_as_a_blob_object_url', async () => {
+describe('News photo rendering (T047)', () => {
+  it('renders_the_card_photo_as_a_native_img_on_the_signed_thumb_url_without_any_blob_fetch', async () => {
     seedItems([buildListItem({ _id: 'news-1' })]);
     setStoredToken(TOKEN);
     render(
@@ -438,76 +425,27 @@ describe('News photo blob mechanism (T047)', () => {
     );
 
     const photo = await screen.findByRole('img', { name: 'خبر تطوعي جديد' });
-    expect(photo.getAttribute('src')).toMatch(/^blob:mock-/);
-    // Part D: the card loads the THUMBNAIL variant through the same
-    // authenticated blob mechanism — never the full-size photo.
-    const request = thumbRequests.find((entry) => entry.id === 'news-1');
-    expect(request?.authorization).toBe(`Bearer ${TOKEN}`);
-    expect(photoRequests.find((entry) => entry.id === 'news-1')).toBeUndefined();
-  });
-
-  it('revalidates_with_if_none_match_and_a_304_reuses_the_cached_object_url', async () => {
-    seedItems([buildListItem({ _id: 'news-1' })]);
-    setStoredToken(TOKEN);
-    const first = render(
-      <MemoryRouter>
-        <NewsCard item={listItems[0]} />
-      </MemoryRouter>
+    // The src is present immediately (no async blob resolution), points at
+    // the THUMBNAIL variant, and carries the signed capability token.
+    expect(photo.getAttribute('src')).toBe(
+      'http://localhost:5000/api/news/news-1/photo/thumb?t=test-token-news-1'
     );
-    const firstPhoto = await screen.findByRole('img', { name: 'خبر تطوعي جديد' });
-    const firstUrl = firstPhoto.getAttribute('src');
-    const createdAfterFirst = createdObjectUrls.length;
-    first.unmount();
-    // Unmounting must NOT revoke while the entry is cached.
-    expect(revokedObjectUrls).not.toContain(firstUrl);
-
-    render(
-      <MemoryRouter>
-        <NewsCard item={listItems[0]} />
-      </MemoryRouter>
-    );
-    const secondPhoto = await screen.findByRole('img', { name: 'خبر تطوعي جديد' });
-    expect(secondPhoto.getAttribute('src')).toBe(firstUrl);
-    // The card's URL is the thumbnail variant (Part D), so the revalidation
-    // lands on the thumb endpoint with the thumb ETag.
-    const revalidation = thumbRequests.filter((entry) => entry.id === 'news-1').at(-1);
-    expect(revalidation?.ifNoneMatch).toBe('"etag-news-1-thumb"');
-    expect(createdObjectUrls.length).toBe(createdAfterFirst);
+    expect(photo.getAttribute('src')).not.toMatch(/^blob:/);
+    // No photo bytes are fetched through the API client any more: the MSW
+    // photo routes record zero requests (the browser owns image loading).
+    expect(photoRequests).toHaveLength(0);
+    expect(thumbRequests).toHaveLength(0);
   });
 
-  it('replaces_the_cached_photo_on_a_200_revalidation_and_revokes_the_old_url', async () => {
-    seedItems([buildListItem({ _id: 'news-1' })]);
-    setStoredToken(TOKEN);
-    const firstUrl = await loadNewsPhotoObjectUrl('/api/news/news-1/photo');
-    expect(firstUrl).toMatch(/^blob:mock-/);
-
-    photoEtagById.set('news-1', '"etag-news-1-v2"');
-    const secondUrl = await loadNewsPhotoObjectUrl('/api/news/news-1/photo');
-    expect(secondUrl).toMatch(/^blob:mock-/);
-    expect(secondUrl).not.toBe(firstUrl);
-    expect(revokedObjectUrls).toContain(firstUrl);
-  });
-
-  it('evicts_the_least_recently_used_entry_beyond_150_and_revokes_its_url', async () => {
-    setStoredToken(TOKEN);
-    const urls: string[] = [];
-    for (let index = 1; index <= 151; index += 1) {
-      photoEtagById.set(`evict-${index}`, `"etag-evict-${index}"`);
-      const url = await loadNewsPhotoObjectUrl(`/api/news/evict-${index}/photo`);
-      expect(url).toMatch(/^blob:mock-/);
-      urls.push(url as string);
-    }
-    expect(revokedObjectUrls).toContain(urls[0]);
-    expect(revokedObjectUrls).not.toContain(urls[150]);
-  });
-
-  it('loads_the_detail_page_photo_through_the_same_blob_cache', async () => {
+  it('renders_the_detail_page_photo_as_a_native_img_on_the_signed_full_url', async () => {
     seedItems([buildListItem({ _id: 'news-1' })]);
     renderAppAt('/news/news-1', buildUser());
 
     const photo = await screen.findByRole('img', { name: 'خبر تطوعي جديد' });
-    expect(photo.getAttribute('src')).toMatch(/^blob:mock-/);
-    expect(photoRequests.some((entry) => entry.id === 'news-1')).toBe(true);
+    expect(photo.getAttribute('src')).toBe(
+      'http://localhost:5000/api/news/news-1/photo?t=test-token-news-1'
+    );
+    expect(photoRequests).toHaveLength(0);
   });
 });
 
@@ -546,73 +484,6 @@ describe('News card hover interaction', () => {
     const title = screen.getByRole('heading', { name: 'خبر تطوعي جديد' });
     expect(title.className).toContain('text-slate-800');
     expect(title.className).not.toContain('text-mnu-gold');
-  });
-});
-
-describe('Photo blob persistence across refreshes (Part D)', () => {
-  // Minimal in-memory Cache API stand-in: the real one is feature-detected
-  // by photoBlobCache, so installing this stub turns the persistent layer on.
-  const fakeStore = new Map<string, Response>();
-  // Keys resolve to absolute URLs exactly like the real Cache API — a
-  // path-only key must NOT match an entry stored under its absolute form.
-  const resolveKey = (key: string) => new URL(String(key), 'http://cache.invalid').href;
-  const fakeCache = {
-    match: async (key: string) => fakeStore.get(resolveKey(key))?.clone(),
-    put: async (key: string, response: Response) => {
-      fakeStore.set(resolveKey(key), response);
-    },
-    keys: async () => [...fakeStore.keys()] as unknown as Request[],
-    delete: async (key: string) => fakeStore.delete(resolveKey(key)),
-  };
-
-  function installFakeCacheApi() {
-    fakeStore.clear();
-    (globalThis as { caches?: unknown }).caches = {
-      open: async () => fakeCache,
-    };
-  }
-
-  function uninstallFakeCacheApi() {
-    delete (globalThis as { caches?: unknown }).caches;
-    fakeStore.clear();
-  }
-
-  it('revalidates_the_persisted_blob_after_a_memory_clear_instead_of_redownloading', async () => {
-    installFakeCacheApi();
-    try {
-      seedItems([buildListItem({ _id: 'news-1' })]);
-      setStoredToken(TOKEN);
-      const firstUrl = await loadNewsPhotoObjectUrl('/api/news/news-1/photo');
-      expect(firstUrl).toMatch(/^blob:mock-/);
-      expect(photoRequests.filter((entry) => entry.id === 'news-1')).toHaveLength(1);
-      // The fire-and-forget persist lands in the Cache API store.
-      await waitFor(() => expect(fakeStore.size).toBe(1));
-
-      // Simulate a page refresh: the in-memory cache dies with the page,
-      // the Cache API entry survives.
-      clearNewsPhotoCache();
-      photoRequests = [];
-      const secondUrl = await loadNewsPhotoObjectUrl('/api/news/news-1/photo');
-      expect(secondUrl).toMatch(/^blob:mock-/);
-      const revalidation = photoRequests.filter((entry) => entry.id === 'news-1');
-      expect(revalidation).toHaveLength(1);
-      // The persisted ETag went out as If-None-Match → the server answers
-      // 304 and NO photo body is downloaded again.
-      expect(revalidation[0].ifNoneMatch).toBe('"etag-news-1"');
-    } finally {
-      uninstallFakeCacheApi();
-    }
-  });
-
-  it('concurrent_calls_for_the_same_photo_share_one_network_fetch', async () => {
-    seedItems([buildListItem({ _id: 'news-1' })]);
-    setStoredToken(TOKEN);
-    const [first, second] = await Promise.all([
-      loadNewsPhotoObjectUrl('/api/news/news-1/photo'),
-      loadNewsPhotoObjectUrl('/api/news/news-1/photo'),
-    ]);
-    expect(first).toBe(second);
-    expect(photoRequests.filter((entry) => entry.id === 'news-1')).toHaveLength(1);
   });
 });
 
@@ -677,8 +548,13 @@ describe('News detail (T048)', () => {
     const body = await screen.findByText(new RegExp('onerror'));
     expect(body.textContent).toContain(payload);
     expect(body.className).toContain('[overflow-wrap:anywhere]');
-    // Only the real photo <img> exists; the payload created none.
-    expect(container.querySelectorAll('img')).toHaveLength(1);
+    // The payload created no <img> (its src would be "x"); the page's real
+    // photo renders as a native img on its signed URL.
+    const imgs = [...container.querySelectorAll('img')];
+    expect(imgs.some((img) => img.getAttribute('src') === 'x')).toBe(false);
+    expect(
+      imgs.some((img) => (img.getAttribute('src') ?? '').includes('/api/news/news-1/photo?t='))
+    ).toBe(true);
   });
 
   it('shows_the_arabic_not_found_state_on_404', async () => {
@@ -959,7 +835,9 @@ describe('News manage page (T054)', () => {
       screen.getAllByRole('link', { name: new RegExp(AR.common.edit) }).length
     ).toBeGreaterThan(0);
     const thumb = await screen.findByRole('img', { name: 'خبر للإدارة' });
-    expect(thumb.getAttribute('src')).toMatch(/^blob:mock-/);
+    expect(thumb.getAttribute('src')).toBe(
+      'http://localhost:5000/api/news/news-1/photo/thumb?t=test-token-news-1'
+    );
 
     await user.click(screen.getAllByRole('button', { name: new RegExp(AR.common.delete) })[0]);
     const dialog = await screen.findByRole('dialog');
@@ -1182,24 +1060,20 @@ describe('News form validation and payload (T060)', () => {
     expect(createRequests).toHaveLength(0);
   });
 
-  it('edit_mode_unchanged_photo_omits_photo_and_never_sends_photoUrl_and_the_preview_is_a_blob', async () => {
+  it('edit_mode_unchanged_photo_omits_photo_and_never_sends_photoUrl_and_the_preview_uses_the_signed_url', async () => {
     seedItems([buildListItem({ _id: 'news-1', title: 'خبر بصورة ثابتة' })]);
     detailsById.set('news-1', buildDetail({ _id: 'news-1', title: 'خبر بصورة ثابتة' }));
     const user = userEvent.setup();
-    const { container } = renderAppAt('/news/news-1/edit', buildAdminUser());
+    renderAppAt('/news/news-1/edit', buildAdminUser());
 
     expect(await screen.findByDisplayValue('خبر بصورة ثابتة')).toBeInTheDocument();
-    // The existing-photo preview loads through the authenticated blob
-    // mechanism: an object URL, with the Authorization header asserted by
-    // the MSW photo route, and photoUrl never used as a native img src.
+    // The existing-photo preview is a native <img> on the signed render
+    // URL (photo-loading fix) — no blob fetch, no Authorization-driven load.
     const preview = await screen.findByRole('img', { name: 'خبر بصورة ثابتة' });
-    expect(preview.getAttribute('src')).toMatch(/^blob:mock-/);
-    const photoRequest = photoRequests.find((entry) => entry.id === 'news-1');
-    expect(photoRequest?.authorization).toBe(`Bearer ${TOKEN}`);
-    for (const img of Array.from(container.querySelectorAll('img'))) {
-      expect(img.getAttribute('src')).not.toBe('/api/news/news-1/photo');
-      expect(img.getAttribute('src')).not.toContain('/api/news/news-1/photo');
-    }
+    expect(preview.getAttribute('src')).toBe(
+      'http://localhost:5000/api/news/news-1/photo?t=test-token-news-1'
+    );
+    expect(photoRequests).toHaveLength(0);
 
     await user.click(screen.getByRole('button', { name: AR.common.save }));
     await waitFor(() => {

@@ -19,12 +19,15 @@ import { createStatsRouter } from './routes/stats.routes.js';
 import { createUsersRouter } from './routes/users.routes.js';
 import { createVolunteersRouter } from './routes/volunteers.routes.js';
 import { getOpportunityCoverImage } from './services/opportunity.service.js';
+import { configurePhotoTokenSecret } from './utils/photoToken.js';
 
 export interface CreateAppOptions {
   clientUrl: string;
   jwtSecret: string;
   allowedEmailDomains?: readonly string[];
   rateLimit?: RateLimiterOverrides;
+  /** Photo capability-token secret; defaults to PHOTO_TOKEN_SECRET env, else jwtSecret. */
+  photoTokenSecret?: string;
 }
 
 function parseAllowedOrigins(clientUrl: string): string | string[] {
@@ -43,7 +46,11 @@ export function createApp({
   jwtSecret,
   allowedEmailDomains = [],
   rateLimit,
+  photoTokenSecret,
 }: CreateAppOptions): express.Express {
+  // Signed photo URLs (photo-loading fix) are minted inside services while
+  // building DTOs, so the secret is configured once here at app creation.
+  configurePhotoTokenSecret(photoTokenSecret ?? process.env.PHOTO_TOKEN_SECRET ?? jwtSecret);
   const app = express();
   // The app always runs behind a single reverse proxy (university VPS Nginx,
   // Railway, or Vercel). Trusting exactly one proxy hop makes req.ip the real
@@ -53,9 +60,9 @@ export function createApp({
   const rateLimiters = createAppRateLimiters(rateLimit);
 
   app.use(helmet());
-  // exposedHeaders ETag: the client's photo blob cache revalidates with the
-  // ETag it read from photo responses; without exposure, cross-origin XHR
-  // hides the header and every photo is re-downloaded in full (Part D).
+  // exposedHeaders ETag: kept from the blob-cache era (Part D) — harmless
+  // now that photos render via native <img> with HTTP caching, and still
+  // useful to any API consumer reading photo responses cross-origin.
   app.use(cors({ origin: parseAllowedOrigins(clientUrl), exposedHeaders: ['ETag'] }));
   // gzip for API responses: list payloads are JSON-heavy and were shipped
   // uncompressed (the audit measured the board call at ~752 KB raw).
@@ -115,7 +122,13 @@ export function createApp({
     '/api/auth',
     createProtectedAuthRouter({ photoUploadLimiter: rateLimiters.photoUpload })
   );
-  app.use('/api/users', createUsersRouter({ photoReadLimiter: rateLimiters.photoRead }));
+  app.use(
+    '/api/users',
+    createUsersRouter({
+      photoReadLimiter: rateLimiters.photoRead,
+      photoTokenReadLimiter: rateLimiters.photoTokenRead,
+    })
+  );
   app.use('/api/registrations', createRegistrationsRouter());
   app.use('/api/volunteers', createVolunteersRouter());
   app.use('/api/activities', createActivitiesRouter());
@@ -123,7 +136,7 @@ export function createApp({
   app.use('/api/applications', createApplicationsRouter());
   app.use('/api/stats', createStatsRouter());
   app.use('/api/notifications', createNotificationsRouter());
-  app.use('/api/news', createNewsRouter());
+  app.use('/api/news', createNewsRouter({ photoTokenReadLimiter: rateLimiters.photoTokenRead }));
   app.use('/api/settings', createSettingsRouter());
   app.use('/api/excel', createExcelRouter());
 

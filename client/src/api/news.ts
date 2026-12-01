@@ -10,12 +10,6 @@ import type {
   NewsUpdatePayload,
 } from '../types';
 
-export interface NewsPhotoResult {
-  status: number;
-  blob: Blob | null;
-  etag: string | null;
-}
-
 /** Fetches one cursor page of the news listing (one page per call, C-04). */
 export async function fetchNewsListPage(
   cursor?: string | null,
@@ -34,13 +28,6 @@ export async function fetchNewsDetail(id: string): Promise<NewsDetailResponse> {
   return response.data;
 }
 
-/**
- * Loads a news photo through the authenticated API client as a blob
- * (research §1, C1): `photoUrl` is an `/api/...` path, so the `/api` prefix
- * is stripped before handing it to the client whose baseURL already ends
- * with `/api`. A cached ETag is sent as `If-None-Match`; a `304` is a
- * successful outcome here, so it is accepted alongside 2xx statuses.
- */
 /** Creates (and immediately publishes) a news item — admin only. */
 export async function createNewsItem(payload: NewsCreatePayload): Promise<NewsAdminResponse> {
   const response = await apiClient.post<NewsAdminResponse>('/news', payload);
@@ -88,22 +75,4 @@ export async function checkNewsSourceExists(
     params,
   });
   return response.data;
-}
-
-export async function fetchNewsPhotoBlob(
-  photoUrl: string,
-  etag?: string | null
-): Promise<NewsPhotoResult> {
-  const path = photoUrl.replace(/^\/api(?=\/)/, '');
-  const response = await apiClient.get<Blob>(path, {
-    responseType: 'blob',
-    headers: etag ? { 'If-None-Match': etag } : undefined,
-    validateStatus: (status) => (status >= 200 && status < 300) || status === 304,
-  });
-  const etagHeader = response.headers?.etag;
-  return {
-    status: response.status,
-    blob: response.status === 200 ? response.data : null,
-    etag: typeof etagHeader === 'string' && etagHeader ? etagHeader : null,
-  };
 }

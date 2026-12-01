@@ -39,6 +39,11 @@ import {
   NEWS_NOT_FOUND_MESSAGE,
 } from '../validators/news.schema.js';
 import { AppError } from '../utils/errors.js';
+import {
+  createPhotoAccessGuard,
+  photoGrantVersionError,
+} from '../middleware/photoAccess.js';
+import type { NewsPhotoImage } from '../services/news.service.js';
 
 const NON_ACTIVE_STATUS_MESSAGES: Record<Exclude<UserStatus, 'active'>, string> = {
   pending: 'حسابك قيد المراجعة',
@@ -49,6 +54,41 @@ const NON_ACTIVE_STATUS_MESSAGES: Record<Exclude<UserStatus, 'active'>, string> 
 function getRouteId(req: express.Request): string {
   const value = req.params.id;
   return Array.isArray(value) ? (value[0] ?? '') : value;
+}
+
+/**
+ * Shared photo-bytes response (photo-loading fix): the signed-URL grant is
+ * bound to the photo's CURRENT version (its ETag hash) — a replaced photo
+ * 404s old URLs; the response is HTTP-cacheable for an hour (private), so
+ * refreshes and repeat views are served by the browser cache / a 304.
+ * Cross-Origin-Resource-Policy is set because the client origin differs
+ * from the API origin and helmet's same-origin default would block <img>.
+ */
+function sendNewsPhoto(
+  req: express.Request,
+  res: express.Response,
+  image: NewsPhotoImage | null
+): void {
+  if (!image) {
+    res.status(404).json({ message: NEWS_NOT_FOUND_MESSAGE });
+    return;
+  }
+  const versionError = photoGrantVersionError(req, image.version, NEWS_NOT_FOUND_MESSAGE);
+  if (versionError) {
+    res.status(versionError.statusCode).json({ message: versionError.message });
+    return;
+  }
+  res.setHeader('Content-Type', image.contentType);
+  res.setHeader('ETag', image.etag);
+  res.setHeader('Cache-Control', 'private, max-age=3600');
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Content-Security-Policy', "default-src 'none'; sandbox");
+  res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
+  if (req.headers['if-none-match'] === image.etag) {
+    res.status(304).end();
+    return;
+  }
+  res.send(image.body);
 }
 
 /**
@@ -213,16 +253,42 @@ function withMutationErrorAudit(
   };
 }
 
+export interface NewsRouterOptions {
+  /** Generous per-IP limiter applied to signed-URL (token) photo reads. */
+  photoTokenReadLimiter?: RequestHandler;
+}
+
+const passThroughMiddleware: RequestHandler = (_req, _res, next) => next();
+
+/** Router-local paths of the two photo-bytes routes (photo-loading fix). */
+const NEWS_PHOTO_PATH_PATTERN = /^\/[^/]+\/photo(?:\/thumb)?$/;
+
 /**
  * Creates the news API («الأخبار»): reads for every active role, management
  * admin-only on the server. Literal segments (fetch-preview, source-exists)
  * are registered before /:id so they are never captured as an id.
  */
-export function createNewsRouter(): express.Router {
+export function createNewsRouter(options: NewsRouterOptions = {}): express.Router {
   const router = express.Router();
-  router.use(requireActiveAccount);
+  // The photo-bytes routes carry their own dual-mode guard (session OR
+  // signed capability token — an <img> cannot send a Bearer header), so the
+  // router-wide active-account guard skips exactly those two GET paths.
+  router.use((req, res, next) => {
+    if (req.method === 'GET' && NEWS_PHOTO_PATH_PATTERN.test(req.path)) {
+      next();
+      return;
+    }
+    requireActiveAccount(req, res, next);
+  });
 
   const readRoles = requireRole('admin', 'dean', 'student');
+  const photoAccess = createPhotoAccessGuard({
+    kind: 'news',
+    // The router-wide requireActiveAccount is skipped for photo paths (the
+    // token branch needs no session), so the session branch composes it in.
+    sessionGuard: [requireActiveAccount, readRoles],
+    tokenLimiter: options.photoTokenReadLimiter ?? passThroughMiddleware,
+  });
 
   // fetch-preview (T027): admin-only, registered before the /:id routes.
   // Authorization runs before the service is invoked, so non-admins cause
@@ -289,42 +355,16 @@ export function createNewsRouter(): express.Router {
     res.json(result);
   });
 
-  router.get('/:id/photo', readRoles, async (req, res) => {
-    const image = await getNewsPhotoImage(getRouteId(req));
-    if (!image) {
-      res.status(404).json({ message: NEWS_NOT_FOUND_MESSAGE });
-      return;
-    }
-    res.setHeader('Content-Type', image.contentType);
-    res.setHeader('ETag', image.etag);
-    res.setHeader('Cache-Control', 'private, max-age=0, must-revalidate');
-    res.setHeader('X-Content-Type-Options', 'nosniff');
-    res.setHeader('Content-Security-Policy', "default-src 'none'; sandbox");
-    if (req.headers['if-none-match'] === image.etag) {
-      res.status(304).end();
-      return;
-    }
-    res.send(image.body);
+  // Photo bytes: session (any active role) OR signed capability token
+  // (photo-loading fix) — the token is what native <img> rendering uses.
+  router.get('/:id/photo', photoAccess, async (req, res) => {
+    sendNewsPhoto(req, res, await getNewsPhotoImage(getRouteId(req)));
   });
 
-  // Card-size thumbnail (Part D): identical auth, security headers and
-  // ETag/304 contract as the full photo route — only the body is smaller.
-  router.get('/:id/photo/thumb', readRoles, async (req, res) => {
-    const image = await getNewsPhotoThumbImage(getRouteId(req));
-    if (!image) {
-      res.status(404).json({ message: NEWS_NOT_FOUND_MESSAGE });
-      return;
-    }
-    res.setHeader('Content-Type', image.contentType);
-    res.setHeader('ETag', image.etag);
-    res.setHeader('Cache-Control', 'private, max-age=0, must-revalidate');
-    res.setHeader('X-Content-Type-Options', 'nosniff');
-    res.setHeader('Content-Security-Policy', "default-src 'none'; sandbox");
-    if (req.headers['if-none-match'] === image.etag) {
-      res.status(304).end();
-      return;
-    }
-    res.send(image.body);
+  // Card-size thumbnail: identical access and ETag/304 contract as the full
+  // photo route — only the body is smaller.
+  router.get('/:id/photo/thumb', photoAccess, async (req, res) => {
+    sendNewsPhoto(req, res, await getNewsPhotoThumbImage(getRouteId(req)));
   });
 
   router.get('/:id', readRoles, async (req, res) => {

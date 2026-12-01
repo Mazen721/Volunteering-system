@@ -7,6 +7,7 @@ import { User } from '../models/User.js';
 import type { PublicUser } from '../services/auth.service.js';
 import { buildAdminCompat, serializeUser } from '../services/auth.service.js';
 import { AppError } from '../utils/errors.js';
+import { isPhotoTokenRequest } from './photoAccess.js';
 
 export interface ScopeFilter {
   faculty?: Faculty;
@@ -104,6 +105,15 @@ function isPendingAllowedRequest(req: Request): boolean {
  */
 export function createAuthMiddleware(jwtSecret: string): RequestHandler {
   return async (req, _res, next) => {
+    // Photo-bytes GETs carrying a signed capability token (photo-loading
+    // fix): an <img> tag cannot send a Bearer header, so authorization is
+    // deferred to the route-level photo access guard, which verifies the
+    // token. Every other route still requires the session here.
+    if (isPhotoTokenRequest(req)) {
+      next();
+      return;
+    }
+
     const token = extractBearerToken(req.headers.authorization);
     if (!token) {
       next(new AppError(401, 'يجب تسجيل الدخول أولاً'));

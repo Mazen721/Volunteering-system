@@ -243,7 +243,7 @@ export function DeansPage() {
                           <span className="inline-flex items-center gap-2.5">
                             <Avatar
                               name={dean.fullName}
-                              photoUrl={dean.photoUrl ?? null}
+                              src={dean.avatarThumbSrc ?? null}
                               size={32}
                             />
                             <span>{dean.fullName}</span>
@@ -309,6 +309,8 @@ export function DeansPage() {
                                           ...entry,
                                           hasPhoto: false,
                                           photoUrl: null,
+                                          avatarSrc: null,
+                                          avatarThumbSrc: null,
                                           photoVersion: entry.photoVersion + 1,
                                         }
                                       : entry

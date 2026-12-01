@@ -10,6 +10,7 @@ async function startServer(): Promise<void> {
     clientUrl: env.clientUrl,
     jwtSecret: env.jwtSecret,
     allowedEmailDomains: env.allowedEmailDomains,
+    photoTokenSecret: env.photoTokenSecret,
   });
   app.listen(env.port, () => {
     console.log(`Server listening on port ${env.port}`);

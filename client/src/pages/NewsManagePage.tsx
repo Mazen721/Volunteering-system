@@ -2,17 +2,18 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Newspaper, Pencil, Plus, Trash2, XCircle } from 'lucide-react';
 import { deleteNewsItem } from '../api/news';
+import { resolveApiUrl } from '../api/client';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { Navbar } from '../components/Navbar';
 import { AR } from '../constants/ar';
 import { useToast } from '../context/toastContext';
-import { useNewsList, useNewsPhoto } from '../hooks/useNews';
+import { useNewsList } from '../hooks/useNews';
 import type { NewsListItemDTO } from '../types';
 import { formatDateAr } from '../utils/format';
 
 function ManageRowThumbnail({ item }: { item: NewsListItemDTO }) {
-  const objectUrl = useNewsPhoto(item.photoUrl);
-  if (!objectUrl) {
+  const [failed, setFailed] = useState(false);
+  if (failed) {
     return (
       <div
         aria-hidden="true"
@@ -24,9 +25,10 @@ function ManageRowThumbnail({ item }: { item: NewsListItemDTO }) {
   }
   return (
     <img
-      src={objectUrl}
+      src={resolveApiUrl(item.photoThumbSrc)}
       alt={item.title}
       loading="lazy"
+      onError={() => setFailed(true)}
       className="h-14 w-20 shrink-0 rounded-xl border border-slate-100 object-cover"
     />
   );

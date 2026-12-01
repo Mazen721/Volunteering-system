@@ -145,7 +145,7 @@ export function VolunteerProfilePage() {
                   <div className="flex flex-wrap items-center gap-2.5">
                     <Avatar
                       name={volunteer.fullName}
-                      photoUrl={volunteer.photoUrl ?? null}
+                      src={volunteer.avatarThumbSrc ?? null}
                       size={56}
                     />
                     <h2 className="text-xl sm:text-2xl font-black text-slate-800">

@@ -7,7 +7,11 @@ import { connectDatabase } from '../config/db.js';
 import { NEWS_PHOTO_MAX_LENGTH } from '../constants/enums.js';
 import { NewsItem } from '../models/NewsItem.js';
 import { User } from '../models/User.js';
-import { computeSourceKey, processNewsPhoto } from '../services/news.service.js';
+import {
+  computeNewsPhotoHash,
+  computeSourceKey,
+  processNewsPhoto,
+} from '../services/news.service.js';
 
 const CURRENT_DIR = path.dirname(fileURLToPath(import.meta.url));
 const ASSETS_DIR = path.join(CURRENT_DIR, 'assets', 'news');
@@ -125,6 +129,7 @@ export async function seedNews(): Promise<NewsSeedResult> {
       summary: entry.summary,
       body: entry.body,
       photo,
+      photoHash: computeNewsPhotoHash(photo),
       date: new Date(`${entry.date}T12:00:00.000Z`),
       sourceUrl: entry.sourceUrl,
       sourceKey,

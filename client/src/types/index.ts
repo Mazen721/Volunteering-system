@@ -38,6 +38,9 @@ export interface AuthUser {
   rejectionReason: string | null;
   lastLoginAt: string | null;
   photoUrl: string | null;
+  /** Signed native-<img> render URLs (photo-loading fix); null without a photo. */
+  avatarSrc: string | null;
+  avatarThumbSrc: string | null;
   hasPhoto: boolean;
   photoVersion: number;
   photoRemovedNoticeAt: string | null;
@@ -276,6 +279,9 @@ export interface Volunteer extends VolunteerBase {
   eligible: boolean;
   linkedUserId?: string | null;
   photoUrl?: string | null;
+  /** Signed native-<img> render URLs (photo-loading fix). */
+  avatarSrc?: string | null;
+  avatarThumbSrc?: string | null;
   hasPhoto?: boolean;
   photoVersion?: number;
 }
@@ -597,6 +603,9 @@ export interface Application {
   /** Live payload only: the volunteer's total absences on ended opportunities. */
   absenceCount?: number;
   userPhotoUrl?: string | null;
+  /** Signed native-<img> render URLs (photo-loading fix). */
+  userAvatarSrc?: string | null;
+  userAvatarThumbSrc?: string | null;
   userHasPhoto?: boolean;
   userPhotoVersion?: number;
 }
@@ -767,6 +776,9 @@ export interface NewsListItemDTO {
   photoUrl: string;
   /** Card-size variant served by /:id/photo/thumb (Part D perf fix). */
   photoThumbUrl: string;
+  /** Signed native-<img> render URLs (photo-loading fix). */
+  photoSrc: string;
+  photoThumbSrc: string;
   isNewest: boolean;
 }
 
@@ -779,6 +791,8 @@ export interface NewsDetailDTO {
   sourceUrl: string;
   isExcerpt: boolean;
   photoUrl: string;
+  /** Signed native-<img> render URL for the full photo (photo-loading fix). */
+  photoSrc: string;
   createdAt: string;
   updatedAt: string;
 }

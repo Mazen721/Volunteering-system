@@ -61,6 +61,8 @@ function normalizeAuthUser(payload: AuthPayload): AuthUser | null {
       rejectionReason: null,
       lastLoginAt: null,
       photoUrl: null,
+      avatarSrc: null,
+      avatarThumbSrc: null,
       hasPhoto: false,
       photoVersion: 0,
       photoRemovedNoticeAt: null,

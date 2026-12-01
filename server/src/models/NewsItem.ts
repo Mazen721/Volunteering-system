@@ -5,6 +5,14 @@ export interface NewsItemDoc {
   summary: string;
   body: string;
   photo: string;
+  /**
+   * Content hash of the stored photo data URL (photo-loading fix): the
+   * photo's VERSION for signed render URLs and ETags, kept as a small
+   * separate field so DTO builders never load the photo bytes just to sign
+   * a URL. Empty on pre-fix documents; DTO builders resolve it lazily from
+   * the photo itself (see news.service resolvePhotoHash).
+   */
+  photoHash?: string;
   date: Date;
   sourceUrl: string;
   sourceKey: string;
@@ -42,6 +50,10 @@ const newsItemSchema = new mongoose.Schema<NewsItemDoc>(
     photo: {
       type: String,
       required: [true, 'صورة الخبر مطلوبة'],
+    },
+    photoHash: {
+      type: String,
+      default: '',
     },
     date: {
       type: Date,

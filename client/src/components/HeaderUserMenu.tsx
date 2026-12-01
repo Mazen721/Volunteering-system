@@ -104,7 +104,7 @@ export function HeaderUserMenu({ variant }: HeaderUserMenuProps) {
           className="flex shrink-0 cursor-pointer items-center gap-2 rounded-full border border-white/20 bg-white/10 py-1 pe-3 ps-1 transition hover:bg-white/[0.18] active:scale-95"
         >
           <span className="relative inline-flex">
-            <Avatar name={user.fullName} photoUrl={user.photoUrl} size={32} />
+            <Avatar name={user.fullName} src={user.avatarThumbSrc} size={32} />
             {noticeDot}
           </span>
           <span className="hidden truncate text-sm font-bold text-white xl:block xl:max-w-[112px] min-[1440px]:max-w-[180px] 2xl:max-w-[200px]">
@@ -126,7 +126,7 @@ export function HeaderUserMenu({ variant }: HeaderUserMenuProps) {
           className="relative inline-flex shrink-0 cursor-pointer items-center rounded-full transition hover:bg-white/10 active:scale-95"
         >
           <span className="relative inline-flex">
-            <Avatar name={user.fullName} photoUrl={user.photoUrl} size={32} />
+            <Avatar name={user.fullName} src={user.avatarThumbSrc} size={32} />
             {noticeDot}
           </span>
         </button>
@@ -139,7 +139,7 @@ export function HeaderUserMenu({ variant }: HeaderUserMenuProps) {
           className="fixed inset-x-3 top-[68px] z-50 overflow-hidden rounded-2xl border border-slate-100 bg-white text-slate-800 shadow-2xl lg:absolute lg:inset-x-auto lg:end-0 lg:top-full lg:mt-2 lg:w-64"
         >
           <div className="flex flex-col items-center px-4 pb-4 pt-5 text-center">
-            <Avatar name={user.fullName} photoUrl={user.photoUrl} size={56} />
+            <Avatar name={user.fullName} src={user.avatarThumbSrc} size={56} />
             <p className="mt-3 text-sm font-black text-slate-800">{user.fullName}</p>
             <p className="mt-1 text-[11px] font-bold text-slate-500">{roleLine}</p>
           </div>

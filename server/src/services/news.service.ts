@@ -18,6 +18,7 @@ import type { PublicUser } from './auth.service.js';
 import type { NewsCreateInput, NewsCursor, NewsUpdateInput } from '../validators/news.schema.js';
 import { encodeNewsCursor, NEWS_NOT_FOUND_MESSAGE } from '../validators/news.schema.js';
 import { AppError } from '../utils/errors.js';
+import { signedNewsPhotoPath } from '../utils/photoToken.js';
 
 export interface NewsListItemDTO {
   _id: string;
@@ -29,6 +30,13 @@ export interface NewsListItemDTO {
   photoUrl: string;
   /** Card-size variant served by /:id/photo/thumb (Part D perf fix). */
   photoThumbUrl: string;
+  /**
+   * Signed render URLs (photo-loading fix): native <img> src values whose
+   * `?t=` capability token binds this item's current photoHash. Rendered
+   * directly by the browser (HTTP cache, 304s) — no blob fetch.
+   */
+  photoSrc: string;
+  photoThumbSrc: string;
   isNewest: boolean;
 }
 
@@ -41,6 +49,8 @@ export interface NewsDetailDTO {
   sourceUrl: string;
   isExcerpt: boolean;
   photoUrl: string;
+  /** Signed render URL for the full photo (photo-loading fix). */
+  photoSrc: string;
   createdAt: string;
   updatedAt: string;
 }
@@ -60,6 +70,12 @@ export interface NewsPhotoImage {
   contentType: string;
   body: Buffer;
   etag: string;
+  /**
+   * The SOURCE photo's version (its content hash) — for thumbnails this is
+   * the full photo's hash, not the thumb's own ETag, because signed URLs
+   * bind the source photo's version (photo-loading fix).
+   */
+  version: string;
 }
 
 function assertValidNewsId(id: string): void {
@@ -195,8 +211,53 @@ export async function getNewsPhotoImage(id: string): Promise<NewsPhotoImage | nu
   if (body.length === 0) {
     return null;
   }
-  const etag = `"${createHash('sha256').update(dataUrl).digest('hex').slice(0, 32)}"`;
-  return { contentType: match[1] ?? 'application/octet-stream', body, etag };
+  const version = computeNewsPhotoHash(dataUrl);
+  return {
+    contentType: match[1] ?? 'application/octet-stream',
+    body,
+    etag: `"${version}"`,
+    version,
+  };
+}
+
+/**
+ * The photo's version (photo-loading fix): the first 32 hex chars of the
+ * SHA-256 of the stored data URL — the same value the bytes route exposes
+ * as its (quoted) ETag, so a signed URL's version always matches the bytes
+ * actually served. Stored on the document at write time (photoHash).
+ */
+export function computeNewsPhotoHash(dataUrl: string): string {
+  return createHash('sha256').update(dataUrl).digest('hex').slice(0, 32);
+}
+
+/**
+ * Resolves the photoHash for a DTO source row. Rows written after the
+ * photo-loading fix carry it; legacy rows (seeded/created before it) fall
+ * back to ONE extra query loading only the photo field of the rows that
+ * lack a hash, so list rendering stays byte-free in the common case.
+ */
+async function resolvePhotoHashes<T extends NewsItemLeanWithoutPhoto>(
+  rows: readonly T[]
+): Promise<Map<string, string>> {
+  const hashes = new Map<string, string>();
+  const missingIds: string[] = [];
+  for (const row of rows) {
+    const id = row._id.toString();
+    if (row.photoHash) {
+      hashes.set(id, row.photoHash);
+    } else {
+      missingIds.push(id);
+    }
+  }
+  if (missingIds.length > 0) {
+    const withPhotos = await NewsItem.find({ _id: { $in: missingIds } })
+      .select('photo')
+      .lean<{ _id: mongoose.Types.ObjectId; photo: string }[]>();
+    for (const row of withPhotos) {
+      hashes.set(row._id.toString(), computeNewsPhotoHash(row.photo));
+    }
+  }
+  return hashes;
 }
 
 /**
@@ -225,7 +286,12 @@ export async function getNewsPhotoThumbImage(id: string): Promise<NewsPhotoImage
     .jpeg({ quality: NEWS_THUMB_JPEG_QUALITY })
     .toBuffer();
   const etag = `"${createHash('sha256').update(body).digest('hex').slice(0, 32)}"`;
-  const thumb: NewsPhotoImage = { contentType: 'image/jpeg', body, etag };
+  const thumb: NewsPhotoImage = {
+    contentType: 'image/jpeg',
+    body,
+    etag,
+    version: source.version,
+  };
   newsThumbCache.set(source.etag, thumb);
   while (newsThumbCache.size > NEWS_THUMB_CACHE_MAX_ENTRIES) {
     const oldestKey = newsThumbCache.keys().next().value as string | undefined;
@@ -262,7 +328,11 @@ export async function writeNewsAuditRecord(input: {
   });
 }
 
-function toListItemDTO(item: NewsItemLeanWithoutPhoto, newestId: string | null): NewsListItemDTO {
+function toListItemDTO(
+  item: NewsItemLeanWithoutPhoto,
+  newestId: string | null,
+  photoHash: string
+): NewsListItemDTO {
   const id = item._id.toString();
   return {
     _id: id,
@@ -273,11 +343,13 @@ function toListItemDTO(item: NewsItemLeanWithoutPhoto, newestId: string | null):
     isExcerpt: item.isExcerpt,
     photoUrl: `/api/news/${id}/photo`,
     photoThumbUrl: `/api/news/${id}/photo/thumb`,
+    photoSrc: signedNewsPhotoPath(id, photoHash),
+    photoThumbSrc: signedNewsPhotoPath(id, photoHash, true),
     isNewest: newestId !== null && id === newestId,
   };
 }
 
-function toDetailDTO(item: NewsItemLeanWithoutPhoto): NewsDetailDTO {
+function toDetailDTO(item: NewsItemLeanWithoutPhoto, photoHash: string): NewsDetailDTO {
   const id = item._id.toString();
   return {
     _id: id,
@@ -288,14 +360,19 @@ function toDetailDTO(item: NewsItemLeanWithoutPhoto): NewsDetailDTO {
     sourceUrl: item.sourceUrl,
     isExcerpt: item.isExcerpt,
     photoUrl: `/api/news/${id}/photo`,
+    photoSrc: signedNewsPhotoPath(id, photoHash),
     createdAt: item.createdAt.toISOString(),
     updatedAt: item.updatedAt.toISOString(),
   };
 }
 
-function toAdminDTO(item: NewsItemLeanWithoutPhoto, duplicateSource: boolean): NewsAdminDTO {
+function toAdminDTO(
+  item: NewsItemLeanWithoutPhoto,
+  duplicateSource: boolean,
+  photoHash: string
+): NewsAdminDTO {
   return {
-    ...toDetailDTO(item),
+    ...toDetailDTO(item, photoHash),
     createdBy: item.createdBy.toString(),
     duplicateSource,
   };
@@ -349,8 +426,9 @@ export async function listNews(query: {
       : null;
 
   const newestId = newest ? newest._id.toString() : null;
+  const hashes = await resolvePhotoHashes(pageRows);
   return {
-    news: pageRows.map((item) => toListItemDTO(item, newestId)),
+    news: pageRows.map((item) => toListItemDTO(item, newestId, hashes.get(item._id.toString()) ?? '')),
     nextCursor,
     total,
   };
@@ -362,7 +440,8 @@ export async function getNewsById(id: string): Promise<NewsDetailDTO> {
   if (!item) {
     throw new AppError(404, NEWS_NOT_FOUND_MESSAGE);
   }
-  return toDetailDTO(item);
+  const hashes = await resolvePhotoHashes([item]);
+  return toDetailDTO(item, hashes.get(id) ?? '');
 }
 
 export async function createNews(
@@ -379,6 +458,7 @@ export async function createNews(
     summary: payload.summary,
     body: payload.body,
     photo,
+    photoHash: computeNewsPhotoHash(photo),
     date: payload.date,
     sourceUrl,
     sourceKey,
@@ -401,7 +481,7 @@ export async function createNews(
   if (!item) {
     throw new AppError(404, NEWS_NOT_FOUND_MESSAGE);
   }
-  return toAdminDTO(item, duplicate !== null);
+  return toAdminDTO(item, duplicate !== null, item.photoHash ?? computeNewsPhotoHash(photo));
 }
 
 export async function updateNews(
@@ -447,6 +527,7 @@ export async function updateNews(
     const processed = await processNewsPhoto(payload.photo);
     if (processed !== existing.photo) {
       updates.photo = processed;
+      updates.photoHash = computeNewsPhotoHash(processed);
       changedFields.push('photo');
     }
   }
@@ -484,7 +565,8 @@ export async function updateNews(
     changedFields,
   });
 
-  return toAdminDTO(updated, duplicate !== null);
+  const hashes = await resolvePhotoHashes([updated]);
+  return toAdminDTO(updated, duplicate !== null, hashes.get(id) ?? '');
 }
 
 export async function deleteNews(id: string, user: PublicUser): Promise<void> {

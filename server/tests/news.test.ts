@@ -653,7 +653,7 @@ describe('News Section — Phase N-0 server foundation', () => {
     assert.equal(response.headers.get('content-type'), 'image/jpeg');
     const etag = response.headers.get('etag');
     assert.ok(etag);
-    assert.equal(response.headers.get('cache-control'), 'private, max-age=0, must-revalidate');
+    assert.equal(response.headers.get('cache-control'), 'private, max-age=3600');
     assert.equal(response.headers.get('x-content-type-options'), 'nosniff');
     assert.ok(
       (response.headers.get('content-security-policy') ?? '').includes("default-src 'none'")
@@ -696,7 +696,7 @@ describe('News Section — Phase N-0 server foundation', () => {
     });
     assert.equal(response.status, 200);
     assert.equal(response.headers.get('content-type'), 'image/jpeg');
-    assert.equal(response.headers.get('cache-control'), 'private, max-age=0, must-revalidate');
+    assert.equal(response.headers.get('cache-control'), 'private, max-age=3600');
     // The browser client can only read the ETag cross-origin when CORS
     // exposes it — without this, no revalidation is possible at all.
     assert.ok(

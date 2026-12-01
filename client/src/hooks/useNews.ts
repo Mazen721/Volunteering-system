@@ -3,52 +3,11 @@ import axios from 'axios';
 import { extractApiErrorMessage } from '../api/client';
 import { fetchNewsDetail, fetchNewsListPage } from '../api/news';
 import type { NewsDetailDTO, NewsListItemDTO } from '../types';
-import {
-  PHOTO_CACHE_MAX_ENTRIES,
-  clearPhotoBlobCache,
-  fetchPhotoObjectUrl,
-  getPhotoBlobCacheSize,
-} from '../utils/photoBlobCache';
 
-// ── Authenticated blob photo cache (003 research §1) ───────────────────────
-// The cache itself now lives in utils/photoBlobCache.ts, shared with profile
-// photos; the news-facing names below are delegating wrappers kept so the
-// 002 consumers and tests work untouched. Capacity is the shared 150 (M23).
-
-export const NEWS_PHOTO_CACHE_MAX_ENTRIES = PHOTO_CACHE_MAX_ENTRIES;
-
-/** Drops every cached photo (revoking object URLs). Used by tests. */
-export const clearNewsPhotoCache = clearPhotoBlobCache;
-
-export const getNewsPhotoCacheSize = getPhotoBlobCacheSize;
-
-/**
- * Resolves a news photoUrl to a renderable object URL through the shared
- * blob cache (see utils/photoBlobCache.ts for the semantics).
- */
-export const loadNewsPhotoObjectUrl = fetchPhotoObjectUrl;
-
-/** React binding for loadNewsPhotoObjectUrl; unmount does not revoke. */
-export function useNewsPhoto(photoUrl: string | null | undefined): string | null {
-  const [result, setResult] = useState<{ forUrl: string; objectUrl: string | null } | null>(null);
-
-  useEffect(() => {
-    if (!photoUrl) return;
-    let cancelled = false;
-    loadNewsPhotoObjectUrl(photoUrl)
-      .then((url) => {
-        if (!cancelled) setResult({ forUrl: photoUrl, objectUrl: url });
-      })
-      .catch(() => {
-        if (!cancelled) setResult({ forUrl: photoUrl, objectUrl: null });
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [photoUrl]);
-
-  return result && result.forUrl === photoUrl ? result.objectUrl : null;
-}
+// News photos render as native <img> on the DTOs' signed render URLs
+// (photoSrc / photoThumbSrc, photo-loading fix) — the authenticated blob
+// cache that used to live here is retired; the browser's HTTP cache is now
+// the one caching story for photos.
 
 // ── Listing hook: cursor load-more, one page per activation (C-04) ─────────
 

@@ -10,6 +10,7 @@ import type { VolunteerFilter, VolunteerLean } from '../models/Volunteer.js';
 import { Volunteer } from '../models/Volunteer.js';
 import type { VolunteerInput, VolunteerUpdateInput } from '../validators/volunteer.schema.js';
 import { AppError } from '../utils/errors.js';
+import { signedUserPhotoPath } from '../utils/photoToken.js';
 import {
   buildVolunteerFilter,
   escapeRegex,
@@ -33,6 +34,9 @@ export interface VolunteerWithLabel extends VolunteerStatsRow {
   categoryLabel: string;
   linkedUserId?: string | null;
   photoUrl?: string | null;
+  /** Signed native-<img> render URLs (photo-loading fix). */
+  avatarSrc?: string | null;
+  avatarThumbSrc?: string | null;
   hasPhoto?: boolean;
   photoVersion?: number;
 }
@@ -120,6 +124,8 @@ async function fetchLinkedStudentAccounts(
 
 function linkedPhotoFields(linked: LinkedStudentAccount | undefined): {
   photoUrl: string | null;
+  avatarSrc: string | null;
+  avatarThumbSrc: string | null;
   hasPhoto: boolean;
   photoVersion: number;
 } {
@@ -128,6 +134,10 @@ function linkedPhotoFields(linked: LinkedStudentAccount | undefined): {
   return {
     photoUrl:
       linked && hasPhoto ? `/api/users/${linked.userId}/photo?v=${photoVersion}` : null,
+    avatarSrc:
+      linked && hasPhoto ? signedUserPhotoPath(linked.userId, photoVersion) : null,
+    avatarThumbSrc:
+      linked && hasPhoto ? signedUserPhotoPath(linked.userId, photoVersion, true) : null,
     hasPhoto,
     photoVersion,
   };

@@ -510,8 +510,7 @@ describe('Profile Photo — Phase P-0 server foundation', () => {
     const served = await apiRaw(apiServer.baseUrl, `/api/users/${student.id}/photo`, dean.token);
     assert.equal(served.status, 200);
     assert.equal(served.headers.get('content-type'), 'image/jpeg');
-    assert.equal(served.headers.get('cache-control'), 'private, no-store');
-    assert.equal(served.headers.get('vary'), 'Authorization');
+    assert.equal(served.headers.get('cache-control'), 'private, max-age=3600');
     const etag = served.headers.get('etag');
     assert.ok(etag);
 

@@ -131,7 +131,7 @@ export function ProfilePhotoCard() {
         <h2 className="text-sm font-black text-slate-800">{AR.profilePhoto.cardTitle}</h2>
         <div className="flex flex-wrap items-center gap-5">
           <span className="relative inline-block">
-            <Avatar name={user.fullName} photoUrl={user.photoUrl} size={96} />
+            <Avatar name={user.fullName} src={user.avatarSrc} size={96} />
             <span
               aria-hidden="true"
               className="pointer-events-none absolute bottom-0 end-0 flex h-7 w-7 items-center justify-center rounded-full bg-mnu-gold text-white ring-2 ring-white"
