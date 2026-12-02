@@ -2,17 +2,13 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
   AlertCircle,
-  BadgeCheck,
+  Archive,
+  ArrowUpDown,
   CalendarClock,
   CalendarPlus,
-  Eye,
-  Pencil,
-  Radio,
+  LayoutGrid,
   RefreshCw,
   Search,
-  Send,
-  Users,
-  XCircle,
 } from 'lucide-react';
 import { apiClient, extractApiErrorMessage } from '../api/client';
 import { fetchAllOpportunities } from '../api/opportunities';
@@ -20,91 +16,32 @@ import { ConfirmDialog } from '../components/ConfirmDialog';
 import { Navbar } from '../components/Navbar';
 import { ApplicantsModal } from '../components/opportunities/ApplicantsModal';
 import { CompleteOpportunityDialog } from '../components/opportunities/CompleteOpportunityDialog';
+import { OpportunityManageCard } from '../components/opportunities/OpportunityManageCard';
 import { AR } from '../constants/ar';
-import type { OpportunityPhase, OpportunityStatus } from '../constants/enums';
-import {
-  CATEGORIES,
-  OPPORTUNITY_PHASES,
-  OPPORTUNITY_STATUSES,
-} from '../constants/enums';
 import { useAuth } from '../context/authContext';
 import { useToast } from '../context/toastContext';
-import type { AuthUser, Opportunity, OpportunityResponse } from '../types';
-import { resolveOpportunityCover } from '../utils/covers';
-import { formatDateTimeAr, formatNumber } from '../utils/format';
-
-const STATUS_STYLES: Record<OpportunityStatus, string> = {
-  draft: 'bg-slate-100 text-slate-700 border-slate-200',
-  published: 'bg-emerald-50 text-emerald-700 border-emerald-200',
-  cancelled: 'bg-rose-50 text-rose-700 border-rose-200',
-  completed: 'bg-mnu-50 text-mnu-700 border-mnu-200',
-};
-
-const PHASE_STYLES: Record<OpportunityPhase, string> = {
-  upcoming: 'bg-sky-50 text-sky-700 border-sky-200',
-  registration_closed: 'bg-amber-50 text-amber-700 border-amber-200',
-  in_progress: 'bg-emerald-50 text-emerald-700 border-emerald-200',
-  ended: 'bg-slate-100 text-slate-600 border-slate-200',
-};
-
-interface OpportunityFilters {
-  search: string;
-  status: OpportunityStatus | '';
-  phase: OpportunityPhase | '';
-}
-
-const INITIAL_FILTERS: OpportunityFilters = {
-  search: '',
-  status: '',
-  phase: '',
-};
-
-function canManageOpportunity(opportunity: Opportunity, user: AuthUser): boolean {
-  if (user.role === 'admin') {
-    return true;
-  }
-  return (
-    user.role === 'dean' &&
-    opportunity.faculty !== null &&
-    opportunity.faculty === user.faculty &&
-    opportunity.createdBy === user.id
-  );
-}
-
-function isClosedOpportunity(opportunity: Opportunity): boolean {
-  return opportunity.status === 'completed' || opportunity.status === 'cancelled';
-}
+import type { Opportunity, OpportunityResponse } from '../types';
+import { formatNumber } from '../utils/format';
+import { canManageOpportunity, isClosedOpportunity } from '../utils/opportunityAccess';
+import {
+  MANAGE_SORT_KEYS,
+  isArchivedOpportunity,
+  newestCurrentOpportunityId,
+  selectManageOpportunities,
+  type ManageSortKey,
+  type ManageTab,
+} from '../utils/opportunityStateLine';
 
 async function fetchOpportunities(): Promise<Opportunity[]> {
   const response = await fetchAllOpportunities();
   return response.opportunities;
 }
 
-function filterOpportunities(
-  opportunities: Opportunity[],
-  filters: OpportunityFilters
-): Opportunity[] {
-  const term = filters.search.trim().toLowerCase();
-  return opportunities.filter((opportunity) => {
-    if (filters.status && opportunity.status !== filters.status) {
-      return false;
-    }
-    if (filters.phase && opportunity.phase !== filters.phase) {
-      return false;
-    }
-    if (!term) {
-      return true;
-    }
-    return (
-      opportunity.title.toLowerCase().includes(term) ||
-      opportunity.location.name.toLowerCase().includes(term) ||
-      opportunity.location.address.toLowerCase().includes(term)
-    );
-  });
-}
-
 /**
- * Organizer management page for opportunities, publishing, cancellation, and applicant review.
+ * Organizer management page for opportunities: a lean card grid (the student
+ * card language) split into «الفرص الحالية» and «الأرشيف» tabs, with search
+ * and a quiet sort select. Publishing, cancellation, completion and
+ * applicant review run from the cards through the same flows as before.
  */
 export function OpportunitiesManagePage() {
   const { user } = useAuth();
@@ -112,7 +49,9 @@ export function OpportunitiesManagePage() {
   const [opportunities, setOpportunities] = useState<Opportunity[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [filters, setFilters] = useState<OpportunityFilters>(INITIAL_FILTERS);
+  const [search, setSearch] = useState('');
+  const [tab, setTab] = useState<ManageTab>('current');
+  const [sort, setSort] = useState<ManageSortKey>('newest');
   const [busyId, setBusyId] = useState<string | null>(null);
   const [cancelTarget, setCancelTarget] = useState<Opportunity | null>(null);
   const [completeTarget, setCompleteTarget] = useState<Opportunity | null>(null);
@@ -211,17 +150,16 @@ export function OpportunitiesManagePage() {
     }
   }
 
-  const filteredOpportunities = useMemo(
-    () => filterOpportunities(opportunities, filters),
-    [opportunities, filters]
+  const currentCount = useMemo(
+    () => opportunities.filter((opportunity) => !isArchivedOpportunity(opportunity)).length,
+    [opportunities]
   );
-
-  function updateFilter<K extends keyof OpportunityFilters>(
-    field: K,
-    value: OpportunityFilters[K]
-  ) {
-    setFilters((previous) => ({ ...previous, [field]: value }));
-  }
+  const archiveCount = opportunities.length - currentCount;
+  const newestId = useMemo(() => newestCurrentOpportunityId(opportunities), [opportunities]);
+  const visibleOpportunities = useMemo(
+    () => selectManageOpportunities(opportunities, { tab, search, sort }),
+    [opportunities, tab, search, sort]
+  );
 
   async function handlePublish(opportunity: Opportunity) {
     setBusyId(opportunity._id);
@@ -270,6 +208,15 @@ export function OpportunitiesManagePage() {
     }
   }
 
+  const tabButtonClasses = (active: boolean) =>
+    `inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-black transition cursor-pointer ${
+      active ? 'bg-mnu-500 text-white shadow' : 'text-slate-600 hover:text-mnu-600'
+    }`;
+  const tabCountClasses = (active: boolean) =>
+    `inline-flex items-center justify-center min-w-6 px-1.5 py-0.5 rounded-full text-[11px] font-black ${
+      active ? 'bg-white/20 text-white' : 'bg-slate-200/80 text-slate-600'
+    }`;
+
   return (
     <div className="min-h-screen flex flex-col">
       <Navbar />
@@ -317,50 +264,66 @@ export function OpportunitiesManagePage() {
             </p>
           )}
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <div className="relative">
+          <div className="flex items-center gap-2">
+            <div className="relative flex-1">
               <Search className="w-4 h-4 text-slate-400 absolute right-3.5 top-1/2 -translate-y-1/2" />
               <input
                 type="search"
                 aria-label={AR.opportunities.pageTitle}
-                value={filters.search}
-                onChange={(event) => updateFilter('search', event.target.value)}
-                placeholder={AR.opportunities.form.titlePlaceholder}
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+                placeholder={AR.opportunities.searchPlaceholder}
                 className="w-full pr-10 pl-3 py-2.5 bg-white/80 border border-slate-200 rounded-xl text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-mnu-500/40"
               />
             </div>
+            <div className="relative shrink-0">
+              <ArrowUpDown className="w-3.5 h-3.5 text-slate-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <select
+                aria-label={AR.opportunities.sortLabel}
+                value={sort}
+                onChange={(event) => setSort(event.target.value as ManageSortKey)}
+                className="appearance-none pr-8 pl-3 py-2 bg-white/60 border border-slate-200/80 rounded-lg text-[11px] font-semibold text-slate-500 focus:outline-none focus:ring-2 focus:ring-mnu-500/30 cursor-pointer"
+              >
+                {MANAGE_SORT_KEYS.map((key) => (
+                  <option key={key} value={key}>
+                    {AR.opportunities.sortOptions[key]}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
 
-            <select
-              aria-label={AR.opportunities.statusFilterLabel}
-              value={filters.status}
-              onChange={(event) =>
-                updateFilter('status', event.target.value as OpportunityStatus | '')
-              }
-              className="px-3.5 py-2.5 bg-white/80 border border-slate-200 rounded-xl text-xs font-bold text-slate-700"
+          <div
+            role="tablist"
+            aria-label={AR.opportunities.pageTitle}
+            className="inline-flex items-center gap-1 p-1 rounded-2xl bg-slate-100 border border-slate-200/70"
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={tab === 'current'}
+              onClick={() => setTab('current')}
+              className={tabButtonClasses(tab === 'current')}
             >
-              <option value="">{AR.opportunities.allStatuses}</option>
-              {OPPORTUNITY_STATUSES.map((status) => (
-                <option key={status} value={status}>
-                  {AR.opportunities.statuses[status]}
-                </option>
-              ))}
-            </select>
-
-            <select
-              aria-label={AR.opportunities.phaseFilterLabel}
-              value={filters.phase}
-              onChange={(event) =>
-                updateFilter('phase', event.target.value as OpportunityPhase | '')
-              }
-              className="px-3.5 py-2.5 bg-white/80 border border-slate-200 rounded-xl text-xs font-bold text-slate-700"
+              <LayoutGrid className="w-4 h-4" />
+              <span>{AR.opportunities.currentTab}</span>
+              <span className={tabCountClasses(tab === 'current')}>
+                {formatNumber(currentCount)}
+              </span>
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={tab === 'archive'}
+              onClick={() => setTab('archive')}
+              className={tabButtonClasses(tab === 'archive')}
             >
-              <option value="">{AR.opportunities.allPhases}</option>
-              {OPPORTUNITY_PHASES.map((phase) => (
-                <option key={phase} value={phase}>
-                  {AR.opportunities.phases[phase]}
-                </option>
-              ))}
-            </select>
+              <Archive className="w-4 h-4" />
+              <span>{AR.opportunities.archiveTab}</span>
+              <span className={tabCountClasses(tab === 'archive')}>
+                {formatNumber(archiveCount)}
+              </span>
+            </button>
           </div>
 
           {loading ? (
@@ -384,189 +347,25 @@ export function OpportunitiesManagePage() {
                 <span>{AR.common.retry}</span>
               </button>
             </div>
-          ) : filteredOpportunities.length === 0 ? (
+          ) : visibleOpportunities.length === 0 ? (
             <div className="p-10 text-center text-xs sm:text-sm font-bold text-slate-500">
-              {AR.opportunities.empty}
+              {tab === 'archive' ? AR.opportunities.archiveEmpty : AR.opportunities.currentEmpty}
             </div>
           ) : (
-            <div className="overflow-x-auto rounded-2xl border border-slate-100 bg-white/50">
-              <table className="w-full text-right border-collapse">
-                <thead>
-                  <tr className="bg-mnu-500 text-white text-xs font-bold">
-                    <th className="p-4 whitespace-nowrap">{AR.opportunities.columns.title}</th>
-                    <th className="p-4 whitespace-nowrap">{AR.opportunities.columns.faculty}</th>
-                    <th className="p-4 whitespace-nowrap">{AR.opportunities.columns.schedule}</th>
-                    <th className="p-4 whitespace-nowrap">{AR.opportunities.columns.slots}</th>
-                    <th className="p-4 text-center whitespace-nowrap">
-                      {AR.opportunities.columns.status}
-                    </th>
-                    <th className="p-4 text-center whitespace-nowrap">
-                      {AR.opportunities.columns.phase}
-                    </th>
-                    <th className="p-4 text-center whitespace-nowrap">
-                      {AR.opportunities.columns.actions}
-                    </th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 text-xs font-semibold text-slate-700">
-                  {filteredOpportunities.map((opportunity) => {
-                    const manageable = user ? canManageOpportunity(opportunity, user) : false;
-                    const busy = busyId === opportunity._id;
-                    const isClosed = isClosedOpportunity(opportunity);
-
-                    return (
-                      <tr key={opportunity._id} className="hover:bg-slate-50/80 transition">
-                        <td className="p-4 align-top">
-                          <div className="flex items-start gap-3">
-                            <img
-                              src={resolveOpportunityCover(opportunity)}
-                              alt=""
-                              loading="lazy"
-                              className="w-14 h-14 rounded-xl object-cover shrink-0 border border-slate-100"
-                            />
-                            <div>
-                              <div className="font-black text-slate-800 max-w-[16rem]">
-                                {opportunity.title}
-                              </div>
-                              <div className="text-[11px] text-slate-500 mt-0.5">
-                                {opportunity.location.name}
-                              </div>
-                              <div className="text-[11px] text-slate-500 mt-0.5">
-                                {formatNumber(opportunity.hours)} {AR.common.hourUnit}
-                              </div>
-                            </div>
-                          </div>
-                        </td>
-                        <td className="p-4 align-top text-slate-700 whitespace-nowrap">
-                          {opportunity.faculty ?? AR.opportunities.allFaculties}
-                        </td>
-                        <td className="p-4 align-top text-slate-600">
-                          <div className="whitespace-nowrap">
-                            {formatDateTimeAr(opportunity.startAt)}
-                          </div>
-                          <div className="whitespace-nowrap text-[11px] text-slate-500 mt-0.5">
-                            {formatDateTimeAr(opportunity.endAt)}
-                          </div>
-                        </td>
-                        <td className="p-4 align-top">
-                          <div className="space-y-0.5 whitespace-nowrap">
-                            {CATEGORIES.map((category) => (
-                              <div key={category} className="text-[11px]">
-                                <span className="text-slate-500">
-                                  {AR.categories[category]}:
-                                </span>{' '}
-                                <span className="font-black text-slate-800">
-                                  {formatNumber(opportunity.acceptedCounts[category])} /{' '}
-                                  {formatNumber(opportunity.slots[category])}
-                                </span>
-                              </div>
-                            ))}
-                          </div>
-                        </td>
-                        <td className="p-4 text-center align-top whitespace-nowrap">
-                          <span
-                            className={`inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-bold border ${STATUS_STYLES[opportunity.status]}`}
-                          >
-                            {AR.opportunities.statuses[opportunity.status]}
-                          </span>
-                        </td>
-                        <td className="p-4 text-center align-top whitespace-nowrap">
-                          <span
-                            className={`inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-bold border ${PHASE_STYLES[opportunity.phase]}`}
-                          >
-                            {AR.opportunities.phases[opportunity.phase]}
-                          </span>
-                        </td>
-                        <td className="p-4 align-top">
-                          <div className="flex flex-wrap items-center justify-center gap-1.5">
-                            <button
-                              type="button"
-                              onClick={() => setApplicantsTarget(opportunity)}
-                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-white hover:bg-mnu-500 text-slate-700 hover:text-white border border-slate-200 text-[11px] font-bold transition cursor-pointer"
-                            >
-                              <Users className="w-3.5 h-3.5" />
-                              <span>{AR.opportunities.applicantsBtn}</span>
-                            </button>
-
-                            {manageable &&
-                              (opportunity.status === 'published' ||
-                                opportunity.status === 'completed') && (
-                                <Link
-                                  to={`/opportunities/${encodeURIComponent(opportunity._id)}/live`}
-                                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-mnu-50 hover:bg-mnu-500 text-mnu-700 hover:text-white border border-mnu-200 text-[11px] font-bold transition"
-                                >
-                                  <Radio className="w-3.5 h-3.5" />
-                                  <span>{AR.opportunities.liveBtn}</span>
-                                </Link>
-                              )}
-
-                            {manageable && (
-                              <Link
-                                to={`/opportunities/${encodeURIComponent(opportunity._id)}/edit`}
-                                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-slate-50 hover:bg-slate-600 text-slate-700 hover:text-white border border-slate-200 text-[11px] font-bold transition"
-                              >
-                                <Pencil className="w-3.5 h-3.5" />
-                                <span>{AR.opportunities.editBtn}</span>
-                              </Link>
-                            )}
-
-                            {manageable &&
-                              opportunity.status === 'published' &&
-                              opportunity.phase === 'ended' && (
-                                <button
-                                  type="button"
-                                  disabled={busy}
-                                  onClick={() => setCompleteTarget(opportunity)}
-                                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-[#c9a227] hover:bg-[#b28e1f] text-[#122f4a] border border-[#c9a227] text-[11px] font-black transition cursor-pointer disabled:opacity-60 shadow-sm shadow-[#c9a227]/30"
-                                >
-                                  <BadgeCheck className="w-3.5 h-3.5" />
-                                  <span>{AR.opportunities.completeBtn}</span>
-                                </button>
-                              )}
-
-                            {manageable && opportunity.status === 'draft' && (
-                              <button
-                                type="button"
-                                disabled={busy}
-                                onClick={() => handlePublish(opportunity)}
-                                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-600 text-emerald-700 hover:text-white border border-emerald-200 text-[11px] font-bold transition cursor-pointer disabled:opacity-60"
-                              >
-                                {busy ? (
-                                  <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-                                ) : (
-                                  <Send className="w-3.5 h-3.5" />
-                                )}
-                                <span>{AR.opportunities.publishBtn}</span>
-                              </button>
-                            )}
-
-                            {manageable && !isClosed && opportunity.phase !== 'ended' && (
-                              <button
-                                type="button"
-                                disabled={busy}
-                                onClick={() => setCancelTarget(opportunity)}
-                                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-600 text-rose-700 hover:text-white border border-rose-200 text-[11px] font-bold transition cursor-pointer disabled:opacity-60"
-                              >
-                                <XCircle className="w-3.5 h-3.5" />
-                                <span>{AR.opportunities.cancelBtn}</span>
-                              </button>
-                            )}
-
-                            {!manageable && (
-                              <span
-                                title={AR.opportunities.notOwnerNote}
-                                className="inline-flex items-center text-slate-400"
-                              >
-                                <Eye className="w-4 h-4" />
-                              </span>
-                            )}
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
+            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-5">
+              {visibleOpportunities.map((opportunity) => (
+                <OpportunityManageCard
+                  key={opportunity._id}
+                  opportunity={opportunity}
+                  manageable={user ? canManageOpportunity(opportunity, user) : false}
+                  busy={busyId === opportunity._id}
+                  isNewest={tab === 'current' && opportunity._id === newestId}
+                  onApplicants={setApplicantsTarget}
+                  onPublish={handlePublish}
+                  onCancel={setCancelTarget}
+                  onComplete={setCompleteTarget}
+                />
+              ))}
             </div>
           )}
         </section>

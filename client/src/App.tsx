@@ -57,6 +57,11 @@ const OpportunitiesManagePage = lazy(() =>
     default: module.OpportunitiesManagePage,
   }))
 );
+const OpportunityManageDetailsPage = lazy(() =>
+  import('./pages/OpportunityManageDetailsPage').then((module) => ({
+    default: module.OpportunityManageDetailsPage,
+  }))
+);
 const OpportunityDetailsPage = lazy(() =>
   import('./pages/OpportunityDetailsPage').then((module) => ({
     default: module.OpportunityDetailsPage,
@@ -128,6 +133,10 @@ export default function App() {
                 <Route path="/volunteers/:volunteerId" element={<VolunteerProfilePage />} />
                 <Route path="/activities" element={<ActivitiesPage />} />
                 <Route path="/opportunities/manage" element={<OpportunitiesManagePage />} />
+                <Route
+                  path="/opportunities/manage/:id"
+                  element={<OpportunityManageDetailsPage />}
+                />
                 <Route path="/opportunities/new" element={<OpportunityFormPage />} />
                 <Route path="/opportunities/:id/edit" element={<OpportunityFormPage />} />
                 <Route path="/approvals" element={<ApprovalsPage />} />

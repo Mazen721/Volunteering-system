@@ -419,17 +419,40 @@ describe('Phase 13 Manage Page Completion', () => {
       endAt: '2026-11-10T11:00:00.000Z',
     });
 
+  // Phase 21: the manage page renders cards in «الفرص الحالية» / «الأرشيف»
+  // tabs instead of table rows — a "row" is now the opportunity's card, and
+  // ended opportunities live behind the archive tab.
   function rowOf(title: string): HTMLElement {
     const cell = screen.getByText(title);
-    const row = cell.closest('tr');
-    if (!row) throw new Error(`row not found for ${title}`);
+    const row = cell.closest('article');
+    if (!row) throw new Error(`card not found for ${title}`);
     return row;
   }
 
+  async function openArchiveTab(user: ReturnType<typeof userEvent.setup>) {
+    const tab = await screen.findByRole('tab', {
+      name: new RegExp(AR.opportunities.archiveTab),
+    });
+    await user.click(tab);
+  }
+
   it('shows_complete_button_only_on_ended_published_rows_and_hides_cancel_when_ended', async () => {
+    const user = userEvent.setup();
     opportunitiesList = [endedPublished(), upcomingPublished(), endedCompleted()];
     renderAppAt('/opportunities/manage', buildUser());
 
+    await screen.findByText('حملة قادمة للتسجيل');
+
+    const upcomingRow = rowOf('حملة قادمة للتسجيل');
+    expect(
+      within(upcomingRow).queryByRole('button', { name: new RegExp(AR.opportunities.completeBtn) })
+    ).not.toBeInTheDocument();
+    expect(
+      within(upcomingRow).getByRole('button', { name: new RegExp(AR.opportunities.cancelBtn) })
+    ).toBeInTheDocument();
+
+    // Ended opportunities live in the archive tab now.
+    await openArchiveTab(user);
     await screen.findByText('حملة منتهية بانتظار الإتمام');
 
     const endedRow = rowOf('حملة منتهية بانتظار الإتمام');
@@ -439,14 +462,6 @@ describe('Phase 13 Manage Page Completion', () => {
     expect(
       within(endedRow).queryByRole('button', { name: new RegExp(AR.opportunities.cancelBtn) })
     ).not.toBeInTheDocument();
-
-    const upcomingRow = rowOf('حملة قادمة للتسجيل');
-    expect(
-      within(upcomingRow).queryByRole('button', { name: new RegExp(AR.opportunities.completeBtn) })
-    ).not.toBeInTheDocument();
-    expect(
-      within(upcomingRow).getByRole('button', { name: new RegExp(AR.opportunities.cancelBtn) })
-    ).toBeInTheDocument();
 
     const completedRow = rowOf('حملة مكتملة سابقة');
     expect(
@@ -464,6 +479,7 @@ describe('Phase 13 Manage Page Completion', () => {
     opportunitiesList = [endedPublished(), upcomingPublished()];
     renderAppAt('/opportunities/manage', buildUser());
 
+    await openArchiveTab(user);
     await screen.findByText('حملة منتهية بانتظار الإتمام');
     const endedRow = rowOf('حملة منتهية بانتظار الإتمام');
     await user.click(
@@ -518,6 +534,8 @@ describe('Phase 13 Manage Page Completion', () => {
     await waitFor(() => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     });
+    // The completed opportunity now sits in the archive tab.
+    await openArchiveTab(user);
     expect(
       within(rowOf('حملة منتهية بانتظار الإتمام')).getByText(AR.opportunities.statuses.completed)
     ).toBeInTheDocument();
@@ -588,18 +606,22 @@ describe('Phase 13 Manage Page Completion', () => {
   });
 
   it('opens_no_dialog_for_a_completed_or_unknown_complete_param', async () => {
+    const user = userEvent.setup();
     opportunitiesList = [endedPublished(), endedCompleted()];
     renderAppAt('/opportunities/manage?complete=opp-completed', buildUser());
 
+    await openArchiveTab(user);
     await screen.findByText('حملة مكتملة سابقة');
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 
     renderAppAt('/opportunities/manage?complete=opp-missing', buildUser());
+    await openArchiveTab(user);
     await screen.findByText('حملة منتهية بانتظار الإتمام');
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
   it('opens_no_dialog_when_the_complete_param_targets_an_opportunity_the_dean_cannot_manage', async () => {
+    const user = userEvent.setup();
     opportunitiesList = [endedPublished()];
     renderAppAt(
       '/opportunities/manage?complete=opp-ended',
@@ -611,11 +633,13 @@ describe('Phase 13 Manage Page Completion', () => {
       })
     );
 
+    await openArchiveTab(user);
     await screen.findByText('حملة منتهية بانتظار الإتمام');
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
   it('hides_completion_actions_from_a_dean_who_did_not_create_the_opportunity', async () => {
+    const user = userEvent.setup();
     opportunitiesList = [endedPublished(), upcomingPublished()];
     renderAppAt(
       '/opportunities/manage',
@@ -627,6 +651,7 @@ describe('Phase 13 Manage Page Completion', () => {
       })
     );
 
+    await openArchiveTab(user);
     await screen.findByText('حملة منتهية بانتظار الإتمام');
     const endedRow = rowOf('حملة منتهية بانتظار الإتمام');
     expect(
