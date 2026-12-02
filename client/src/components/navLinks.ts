@@ -1,6 +1,7 @@
 import type { ComponentType } from 'react';
 import {
   CalendarClock,
+  CalendarDays,
   ClipboardList,
   FileSpreadsheet,
   Home,
@@ -68,6 +69,16 @@ export function getNavLinks(role: UserRole | undefined): NavLinkItem[] {
     // Manual activities / hours approval is legacy since opportunities + live check-in
     // took over, so it sits last for staff on both desktop and mobile.
     { to: '/activities', label: AR.nav.activities, Icon: ClipboardList, end: true, roles: ['admin', 'dean'] },
+    // Calendar: one item for ALL roles, sitting just before News so News
+    // keeps its last-place rule; on mobile it lands in the «المزيد» sheet
+    // (it is not one of the dock's primary paths).
+    {
+      to: '/calendar',
+      label: AR.nav.calendar,
+      Icon: CalendarDays,
+      end: true,
+      roles: ['admin', 'dean', 'student'],
+    },
     // News (002-news-section): one item for ALL roles, appended LAST so it is
     // the final link in every role's list; end: false keeps «الأخبار»
     // highlighted on detail/manage/form sub-routes.

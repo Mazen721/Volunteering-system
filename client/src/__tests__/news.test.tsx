@@ -652,18 +652,23 @@ describe('Home news block (T050)', () => {
 // ── T051 + nav contract: student dock & getNavLinks ─────────────────────────
 
 describe('Navigation contract (T050/T051)', () => {
-  it('getNavLinks_returns_the_news_link_last_for_every_role_and_admin_has_eight', () => {
+  it('getNavLinks_returns_the_news_link_last_for_every_role_and_admin_has_nine', () => {
     const admin = getNavLinks('admin');
-    expect(admin).toHaveLength(8);
+    expect(admin).toHaveLength(9);
     expect(admin.at(-1)?.to).toBe('/news');
     expect(admin.at(-1)?.label).toBe(AR.nav.news);
     expect(admin.at(-1)?.end).toBe(false);
+    // «التقويم» sits just before News for every role (News keeps last place).
+    expect(admin.at(-2)?.to).toBe('/calendar');
+    expect(admin.at(-2)?.label).toBe(AR.nav.calendar);
 
     const dean = getNavLinks('dean');
     expect(dean.at(-1)?.to).toBe('/news');
+    expect(dean.at(-2)?.to).toBe('/calendar');
 
     const student = getNavLinks('student');
     expect(student.at(-1)?.to).toBe('/news');
+    expect(student.at(-2)?.to).toBe('/calendar');
   });
 
   it('student_dock_has_exactly_four_primaries_and_the_sheet_holds_dashboard_news_logout', async () => {

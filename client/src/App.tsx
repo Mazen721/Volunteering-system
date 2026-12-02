@@ -17,6 +17,9 @@ const ActivitiesPage = lazy(() =>
 const ApprovalsPage = lazy(() =>
   import('./pages/ApprovalsPage').then((module) => ({ default: module.ApprovalsPage }))
 );
+const CalendarPage = lazy(() =>
+  import('./pages/CalendarPage').then((module) => ({ default: module.CalendarPage }))
+);
 const CertificatePage = lazy(() =>
   import('./pages/CertificatePage').then((module) => ({ default: module.CertificatePage }))
 );
@@ -150,6 +153,7 @@ export default function App() {
               </Route>
               <Route element={<ProtectedRoute allowedRoles={['admin', 'dean', 'student']} />}>
                 <Route path="/opportunities/:id/live" element={<OpportunityLivePage />} />
+                <Route path="/calendar" element={<CalendarPage />} />
                 <Route path="/news" element={<NewsListPage />} />
                 <Route path="/news/:id" element={<NewsDetailPage />} />
                 <Route path="/me/profile" element={<StudentProfilePage />} />
