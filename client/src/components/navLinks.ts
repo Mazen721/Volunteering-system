@@ -4,6 +4,7 @@ import {
   CalendarDays,
   ClipboardList,
   FileSpreadsheet,
+  Handshake,
   Home,
   LayoutDashboard,
   Newspaper,
@@ -58,6 +59,17 @@ export function getNavLinks(role: UserRole | undefined): NavLinkItem[] {
     { to: '/volunteers', label: AR.nav.volunteers, Icon: Users, end: false, roles: ['admin', 'dean'] },
     { to: '/opportunities/manage', label: AR.nav.opportunities, Icon: CalendarClock, end: true, roles: ['admin', 'dean'] },
     { to: '/approvals', label: AR.nav.approvals, Icon: UserCheck, end: true, roles: ['admin', 'dean'] },
+    // Partnership requests («طلبات الشراكة»): admin-only review inbox for the
+    // public external form, right after registration approvals; end: false
+    // keeps it highlighted on the request detail sub-route. On mobile it
+    // lands in the «المزيد» sheet (not a dock primary).
+    {
+      to: '/partnership-requests',
+      label: AR.nav.partnershipRequests,
+      Icon: Handshake,
+      end: false,
+      roles: ['admin'],
+    },
     { to: '/deans', label: AR.nav.deans, Icon: Shield, end: true, roles: ['admin'] },
     {
       to: '/import-export',

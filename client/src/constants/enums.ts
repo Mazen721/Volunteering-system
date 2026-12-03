@@ -108,3 +108,24 @@ export type NewsFetchWarningCode = (typeof NEWS_FETCH_WARNING_CODES)[number];
 
 /** Client timeout for fetch-preview calls — above the server's 15s deadline. */
 export const NEWS_FETCH_CLIENT_TIMEOUT_MS = 20_000;
+
+/** Mirrors PARTNERSHIP_ORG_TYPES in server/src/constants/enums.ts («طلبات الشراكة»). */
+export const PARTNERSHIP_ORG_TYPES = [
+  'charity',
+  'company',
+  'initiative',
+  'government',
+  'other',
+] as const;
+
+export type PartnershipOrgType = (typeof PARTNERSHIP_ORG_TYPES)[number];
+
+/** Mirrors PARTNERSHIP_SUPPORT_TYPES in server/src/constants/enums.ts. */
+export const PARTNERSHIP_SUPPORT_TYPES = ['adoption', 'volunteers', 'logistics'] as const;
+
+export type PartnershipSupportType = (typeof PARTNERSHIP_SUPPORT_TYPES)[number];
+
+/** Mirrors PARTNERSHIP_REQUEST_STATUSES in server/src/constants/enums.ts. */
+export const PARTNERSHIP_REQUEST_STATUSES = ['new', 'contacted', 'accepted', 'rejected'] as const;
+
+export type PartnershipRequestStatus = (typeof PARTNERSHIP_REQUEST_STATUSES)[number];

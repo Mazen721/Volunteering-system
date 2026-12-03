@@ -80,6 +80,21 @@ const OpportunityLivePage = lazy(() =>
     default: module.OpportunityLivePage,
   }))
 );
+const PartnershipRequestPage = lazy(() =>
+  import('./pages/PartnershipRequestPage').then((module) => ({
+    default: module.PartnershipRequestPage,
+  }))
+);
+const PartnershipRequestsPage = lazy(() =>
+  import('./pages/PartnershipRequestsPage').then((module) => ({
+    default: module.PartnershipRequestsPage,
+  }))
+);
+const PartnershipRequestDetailPage = lazy(() =>
+  import('./pages/PartnershipRequestDetailPage').then((module) => ({
+    default: module.PartnershipRequestDetailPage,
+  }))
+);
 const PendingApprovalPage = lazy(() =>
   import('./pages/PendingApprovalPage').then((module) => ({
     default: module.PendingApprovalPage,
@@ -127,6 +142,7 @@ export default function App() {
             <Routes>
               <Route path="/login" element={<LoginPage />} />
               <Route path="/register" element={<RegisterPage />} />
+              <Route path="/partnership-request" element={<PartnershipRequestPage />} />
               <Route element={<ProtectedRoute />}>
                 <Route path="/pending" element={<PendingApprovalPage />} />
               </Route>
@@ -150,6 +166,11 @@ export default function App() {
               </Route>
               <Route element={<ProtectedRoute allowedRoles={['admin']} />}>
                 <Route path="/deans" element={<DeansPage />} />
+                <Route path="/partnership-requests" element={<PartnershipRequestsPage />} />
+                <Route
+                  path="/partnership-requests/:id"
+                  element={<PartnershipRequestDetailPage />}
+                />
               </Route>
               <Route element={<ProtectedRoute allowedRoles={['admin', 'dean', 'student']} />}>
                 <Route path="/opportunities/:id/live" element={<OpportunityLivePage />} />

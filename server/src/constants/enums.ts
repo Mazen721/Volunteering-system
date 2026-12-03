@@ -311,3 +311,53 @@ export const PHOTO_READ_BULK_ALERT_THRESHOLD = 200;
 /** Accepted declared formats for a profile-photo upload data URL. */
 export const PHOTO_DATA_URL_PATTERN =
   /^data:image\/(jpeg|png|webp|gif);base64,[A-Za-z0-9+/]+={0,2}$/;
+
+/**
+ * External partnership requests («طلبات الشراكة»): organisations outside the
+ * university submit a public form asking the university to adopt or join
+ * their volunteer activity; admins review the requests on a dedicated page.
+ */
+export const PARTNERSHIP_ORG_TYPES = [
+  'charity',
+  'company',
+  'initiative',
+  'government',
+  'other',
+] as const;
+
+export type PartnershipOrgType = (typeof PARTNERSHIP_ORG_TYPES)[number];
+
+export const PARTNERSHIP_ORG_TYPE_LABELS: Record<PartnershipOrgType, string> = {
+  charity: 'جمعية أهلية',
+  company: 'شركة',
+  initiative: 'مبادرة شبابية',
+  government: 'جهة حكومية',
+  other: 'أخرى',
+};
+
+export const PARTNERSHIP_SUPPORT_TYPES = ['adoption', 'volunteers', 'logistics'] as const;
+
+export type PartnershipSupportType = (typeof PARTNERSHIP_SUPPORT_TYPES)[number];
+
+export const PARTNERSHIP_SUPPORT_TYPE_LABELS: Record<PartnershipSupportType, string> = {
+  adoption: 'تبنّي كامل',
+  volunteers: 'مشاركة بمتطوعين',
+  logistics: 'دعم لوجستي',
+};
+
+export const PARTNERSHIP_REQUEST_STATUSES = ['new', 'contacted', 'accepted', 'rejected'] as const;
+
+export type PartnershipRequestStatus = (typeof PARTNERSHIP_REQUEST_STATUSES)[number];
+
+export const PARTNERSHIP_REQUEST_STATUS_LABELS: Record<PartnershipRequestStatus, string> = {
+  new: 'جديد',
+  contacted: 'تم التواصل',
+  accepted: 'مقبول',
+  rejected: 'مرفوض',
+};
+
+/** Public partnership-form submissions allowed per IP per hour (anti-spam). */
+export const PARTNERSHIP_SUBMIT_RATE_PER_IP = 5;
+
+/** Egyptian mobile numbers: 11 digits starting 010 / 011 / 012 / 015. */
+export const EGYPTIAN_MOBILE_PATTERN = /^01[0125]\d{8}$/;

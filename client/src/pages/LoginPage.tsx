@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { ComponentType, FormEvent } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
-import { AlertCircle, GraduationCap, Lock, Mail, Shield, UserRound } from 'lucide-react';
+import { AlertCircle, GraduationCap, Handshake, Lock, Mail, Shield, UserRound } from 'lucide-react';
 import { apiClient, extractApiErrorMessage } from '../api/client';
 import dorakLockup from '../assets/dorak-lockup.png';
 import { AR } from '../constants/ar';
@@ -187,7 +187,7 @@ export function LoginPage() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center p-4">
+    <div className="min-h-screen flex flex-col items-center justify-center gap-4 p-4 py-8">
       <div className="glass-card w-full max-w-md rounded-3xl p-6 sm:p-8 space-y-6 relative overflow-hidden">
         <div className="text-center space-y-3">
           <img
@@ -281,6 +281,26 @@ export function LoginPage() {
             {AR.auth.goToRegister}
           </Link>
         </p>
+      </div>
+
+      {/* External organisations block («للجهات الخارجية»): groups outside the
+          university cannot register, so the login page points them at the
+          public partnership form instead. */}
+      <div className="glass-card w-full max-w-md rounded-3xl border border-mnu-gold/50 p-6 text-center space-y-3">
+        <span className="mx-auto flex h-11 w-11 items-center justify-center rounded-2xl bg-white border border-mnu-gold/60 shadow-sm">
+          <Handshake className="h-5 w-5 text-mnu-gold" />
+        </span>
+        <h2 className="text-sm font-black text-slate-800">{AR.partnership.externalTitle}</h2>
+        <p className="text-xs font-semibold leading-relaxed text-slate-500">
+          {AR.partnership.externalText}
+        </p>
+        <Link
+          to="/partnership-request"
+          className="inline-flex items-center gap-2 rounded-full border-2 border-mnu-gold px-5 py-2.5 text-xs font-extrabold text-mnu-700 transition hover:bg-mnu-gold hover:text-white"
+        >
+          <Handshake className="h-4 w-4" />
+          {AR.partnership.externalCta}
+        </Link>
       </div>
     </div>
   );

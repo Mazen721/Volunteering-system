@@ -8,6 +8,9 @@ import type {
   NewsFetchWarningCode,
   OpportunityPhase,
   OpportunityStatus,
+  PartnershipOrgType,
+  PartnershipRequestStatus,
+  PartnershipSupportType,
   UserRole,
   UserStatus,
   VolunteerCategory,
@@ -864,4 +867,62 @@ export interface NewsUpdatePayload {
   photo?: string;
   sourceUrl?: string;
   isExcerpt?: boolean;
+}
+
+/** One external partnership request as the admin pages receive it. */
+export interface PartnershipRequestDTO {
+  _id: string;
+  orgName: string;
+  orgType: PartnershipOrgType;
+  contactName: string;
+  phone: string;
+  email: string;
+  activityTitle: string;
+  activityDescription: string;
+  location: string;
+  proposedDate: string;
+  volunteersNeeded: number | null;
+  supportTypes: PartnershipSupportType[];
+  notes: string;
+  status: PartnershipRequestStatus;
+  internalNotes: string;
+  convertedOpportunityId: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface PartnershipListResponse {
+  requests: PartnershipRequestDTO[];
+  total: number;
+}
+
+export interface PartnershipDetailResponse {
+  request: PartnershipRequestDTO;
+}
+
+export interface PartnershipConvertResponse {
+  request: PartnershipRequestDTO;
+  opportunityId: string;
+}
+
+/** Public form payload; `website` is the honeypot field (always sent empty). */
+export interface PartnershipSubmitPayload {
+  orgName: string;
+  orgType: PartnershipOrgType;
+  contactName: string;
+  phone: string;
+  email?: string;
+  activityTitle: string;
+  activityDescription: string;
+  location: string;
+  proposedDate: string;
+  volunteersNeeded?: number;
+  supportTypes: PartnershipSupportType[];
+  notes?: string;
+  website?: string;
+}
+
+export interface PartnershipUpdatePayload {
+  status?: PartnershipRequestStatus;
+  internalNotes?: string;
 }

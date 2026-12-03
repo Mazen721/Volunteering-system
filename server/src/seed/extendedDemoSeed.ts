@@ -8,11 +8,16 @@ import type {
   Faculty,
   InterestKey,
   OpportunityStatus,
+  PartnershipOrgType,
+  PartnershipRequestStatus,
+  PartnershipSupportType,
 } from '../constants/enums.js';
 import { FACULTIES, defaultCoverPreset } from '../constants/enums.js';
 import { Activity } from '../models/Activity.js';
 import type { ApplicationLean } from '../models/Application.js';
 import { Application } from '../models/Application.js';
+import { PartnershipRequest } from '../models/PartnershipRequest.js';
+import type { PartnershipRequestLean } from '../models/PartnershipRequest.js';
 import type { CategoryCounts, OpportunityLean } from '../models/Opportunity.js';
 import { Opportunity } from '../models/Opportunity.js';
 import type { UserLean } from '../models/User.js';
@@ -1056,6 +1061,197 @@ function buildWorkflowApplications(
   return specs;
 }
 
+interface PartnershipRequestSeedSpec {
+  orgName: string;
+  orgType: PartnershipOrgType;
+  contactName: string;
+  phone: string;
+  email: string;
+  activityTitle: string;
+  activityDescription: string;
+  location: string;
+  /** Days from the seed run until the proposed activity date. */
+  proposedInDays: number;
+  volunteersNeeded: number | null;
+  supportTypes: PartnershipSupportType[];
+  notes: string;
+  status: PartnershipRequestStatus;
+  internalNotes: string;
+  /** When true, the seed also creates the linked draft opportunity. */
+  converted?: boolean;
+}
+
+function buildPartnershipRequestSpecs(now: number): PartnershipRequestSeedSpec[] {
+  return [
+    {
+      orgName: 'جمعية نور الخير الخيرية',
+      orgType: 'charity',
+      contactName: 'محمد السيد حسن',
+      phone: '01001234567',
+      email: 'info@nour-elkheir.org',
+      activityTitle: 'قافلة طبية شاملة لقرى الدقهلية',
+      activityDescription:
+        'قافلة طبية مجانية تستهدف قرى مركز ميت غمر، تشمل كشف باطنة وأطفال وقياس ضغط وسكر وتوعية صحية، ونحتاج متطوعين من طلاب الجامعة للتنظيم واستقبال الحالات وتسجيل البيانات.',
+      location: 'قرى مركز ميت غمر — محافظة الدقهلية',
+      proposedInDays: 16,
+      volunteersNeeded: 40,
+      supportTypes: ['volunteers', 'logistics'],
+      notes: 'يفضل أن يكون المتطوعون من طلاب الكليات الطبية إن أمكن.',
+      status: 'new',
+      internalNotes: '',
+    },
+    {
+      orgName: 'شركة الدلتا للصناعات الدوائية',
+      orgType: 'company',
+      contactName: 'سارة محمود عادل',
+      phone: '01012345678',
+      email: 'csr@deltapharma.com.eg',
+      activityTitle: 'حملة تشجير وتجميل مداخل مدينة المنصورة',
+      activityDescription:
+        'حملة لتشجير وتجميل المداخل الرئيسية لمدينة المنصورة بالتعاون مع المحافظة، تشمل زراعة أشجار ظل وتنظيف ودهان أرصفة، وتوفر الشركة الأدوات والشتلات وتطلب مشاركة طلاب الجامعة في التنفيذ والتنظيم.',
+      location: 'مداخل مدينة المنصورة — محافظة الدقهلية',
+      proposedInDays: 25,
+      volunteersNeeded: 60,
+      supportTypes: ['adoption', 'volunteers'],
+      notes: '',
+      status: 'contacted',
+      internalNotes: 'تم الاتصال بالمسؤولة هاتفياً، وطلبت إرسال تصور مكتوب بالحملة قبل اعتماد الشراكة.',
+    },
+    {
+      orgName: 'مبادرة علّم طفل',
+      orgType: 'initiative',
+      contactName: 'أحمد وليد سامي',
+      phone: '01123456789',
+      email: 'hello@alemtefl.org',
+      activityTitle: 'دروس تقوية ومحو أمية لأطفال القرى',
+      activityDescription:
+        'مبادرة شبابية تقدم دروس تقوية ومحو أمية لأطفال قرى مركز أجا في اللغة العربية والحساب، بواقع يومين أسبوعياً داخل مراكز الشباب، وتحتاج متطوعين من طلاب الجامعة للتدريس والمتابعة.',
+      location: 'قرى مركز أجا — محافظة الدقهلية',
+      proposedInDays: 12,
+      volunteersNeeded: 25,
+      supportTypes: ['volunteers'],
+      notes: 'المبادرة تعمل منذ عامين ولديها قوائم بالأطفال المستفيدين.',
+      status: 'accepted',
+      internalNotes: 'تمت الموافقة على الشراكة وتحويل الطلب إلى مسودة فرصة لمراجعتها ونشرها.',
+      converted: true,
+    },
+    {
+      orgName: 'مديرية الشباب والرياضة بالدقهلية',
+      orgType: 'government',
+      contactName: 'محمود الشناوي',
+      phone: '01223456789',
+      email: 'youth@dakahlia.gov.eg',
+      activityTitle: 'ماراثون خيري لدعم مستشفى الأطفال',
+      activityDescription:
+        'ماراثون جري خيري تنظمه المديرية لدعم مستشفى الأطفال الجامعي، ويحتاج فريق تنظيم من طلاب الجامعة لنقاط التسجيل والمياه والإسعافات الأولية وتأمين المسار.',
+      location: 'استاد المنصورة الرياضي — محافظة الدقهلية',
+      proposedInDays: 30,
+      volunteersNeeded: 80,
+      supportTypes: ['volunteers', 'logistics'],
+      notes: '',
+      status: 'new',
+      internalNotes: '',
+    },
+    {
+      orgName: 'شركة النيل للوجستيات',
+      orgType: 'company',
+      contactName: 'هشام فاروق',
+      phone: '01555667788',
+      email: 'info@nilelogistics.com.eg',
+      activityTitle: 'توزيع سلال غذائية على الأسر الأولى بالرعاية',
+      activityDescription:
+        'حملة لتجهيز وتوزيع سلال غذائية على الأسر الأولى بالرعاية في أحياء مدينة المنصورة، وتطلب الشركة تبنّي الجامعة للحملة ومشاركة طلابها في التعبئة والتوزيع.',
+      location: 'أحياء مدينة المنصورة — محافظة الدقهلية',
+      proposedInDays: 45,
+      volunteersNeeded: 35,
+      supportTypes: ['adoption'],
+      notes: '',
+      status: 'rejected',
+      internalNotes: 'تم الرفض لعدم توافق الموعد المقترح مع خطة الأنشطة المعتمدة للفصل الدراسي.',
+    },
+  ];
+}
+
+async function upsertPartnershipRequest(
+  spec: PartnershipRequestSeedSpec,
+  now: number,
+  convertedOpportunityId: Types.ObjectId | null
+): Promise<PartnershipRequestLean> {
+  const dayMs = 24 * 60 * 60 * 1000;
+  const request = await PartnershipRequest.findOneAndUpdate(
+    { orgName: spec.orgName, activityTitle: spec.activityTitle },
+    {
+      $set: {
+        orgType: spec.orgType,
+        contactName: spec.contactName,
+        phone: spec.phone,
+        email: spec.email,
+        activityDescription: spec.activityDescription,
+        location: spec.location,
+        proposedDate: new Date(now + spec.proposedInDays * dayMs),
+        volunteersNeeded: spec.volunteersNeeded,
+        supportTypes: spec.supportTypes,
+        notes: spec.notes,
+        status: spec.status,
+        internalNotes: spec.internalNotes,
+        convertedOpportunityId,
+      },
+      $setOnInsert: {
+        orgName: spec.orgName,
+        activityTitle: spec.activityTitle,
+      },
+    },
+    { upsert: true, returnDocument: 'after', runValidators: true }
+  ).lean<PartnershipRequestLean>();
+
+  if (!request) {
+    throw new Error(`Failed to upsert partnership request ${spec.activityTitle}`);
+  }
+  return request;
+}
+
+/**
+ * Seeds the sample external partnership requests shown on the admin
+ * «طلبات الشراكة» page, idempotently keyed by (orgName, activityTitle).
+ * The accepted «علّم طفل» sample arrives already converted: its draft
+ * opportunity is upserted through the same workflow-opportunity path.
+ */
+export async function seedPartnershipRequests(admin: UserLean, now: number): Promise<void> {
+  const dayMs = 24 * 60 * 60 * 1000;
+  const hourMs = 60 * 60 * 1000;
+
+  for (const spec of buildPartnershipRequestSpecs(now)) {
+    let convertedOpportunityId: Types.ObjectId | null = null;
+    if (spec.converted) {
+      const startAt = new Date(now + spec.proposedInDays * dayMs);
+      const draft = await upsertWorkflowOpportunity({
+        key: 'partnership_alem_tefl',
+        title: spec.activityTitle,
+        description: spec.activityDescription,
+        requirements: '',
+        fields: ['education'],
+        activityType: 'شراكات',
+        locationName: spec.location,
+        locationAddress: spec.location,
+        startAt,
+        endAt: new Date(startAt.getTime() + 3 * hourMs),
+        registrationDeadline: new Date(startAt.getTime() - 2 * dayMs),
+        hours: 3,
+        contactName: spec.contactName,
+        contactPhone: spec.phone,
+        contactEmail: spec.email,
+        faculty: null,
+        slots: { student: spec.volunteersNeeded ?? 20, academic: 0, admin: 0 },
+        approvalMode: 'manual',
+        status: 'draft',
+        createdBy: admin._id,
+      });
+      convertedOpportunityId = draft._id;
+    }
+    await upsertPartnershipRequest(spec, now, convertedOpportunityId);
+  }
+}
+
 /**
  * Seeds rich Mansoura National University opportunities and applications across Admin and Faculty Deans.
  */
@@ -1086,4 +1282,6 @@ export async function seedExtendedWorkflowData(adminPassword: string): Promise<v
   for (const applicationSpec of buildWorkflowApplications(opportunitiesByKey, roster)) {
     await syncWorkflowApplication(applicationSpec);
   }
+
+  await seedPartnershipRequests(roster.admin, now);
 }

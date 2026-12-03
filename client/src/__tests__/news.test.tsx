@@ -652,9 +652,13 @@ describe('Home news block (T050)', () => {
 // ── T051 + nav contract: student dock & getNavLinks ─────────────────────────
 
 describe('Navigation contract (T050/T051)', () => {
-  it('getNavLinks_returns_the_news_link_last_for_every_role_and_admin_has_nine', () => {
+  it('getNavLinks_returns_the_news_link_last_for_every_role_and_admin_has_ten', () => {
     const admin = getNavLinks('admin');
-    expect(admin).toHaveLength(9);
+    expect(admin).toHaveLength(10);
+    // «طلبات الشراكة» (admin-only) sits right after «طلبات التسجيل».
+    const approvalsIndex = admin.findIndex((link) => link.to === '/approvals');
+    expect(admin[approvalsIndex + 1]?.to).toBe('/partnership-requests');
+    expect(admin[approvalsIndex + 1]?.label).toBe(AR.nav.partnershipRequests);
     expect(admin.at(-1)?.to).toBe('/news');
     expect(admin.at(-1)?.label).toBe(AR.nav.news);
     expect(admin.at(-1)?.end).toBe(false);

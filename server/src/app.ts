@@ -13,6 +13,10 @@ import { createExcelRouter } from './routes/excel.routes.js';
 import { createNewsRouter } from './routes/news.routes.js';
 import { createNotificationsRouter } from './routes/notifications.routes.js';
 import { createOpportunitiesRouter } from './routes/opportunities.routes.js';
+import {
+  createPartnershipRequestsRouter,
+  createPublicPartnershipRouter,
+} from './routes/partnership.routes.js';
 import { createRegistrationsRouter } from './routes/registrations.routes.js';
 import { createSettingsRouter } from './routes/settings.routes.js';
 import { createStatsRouter } from './routes/stats.routes.js';
@@ -111,6 +115,15 @@ export function createApp({
       allowedEmailDomains,
     })
   );
+  // Public partnership form («طلب شراكة»): external organisations have no
+  // account, so the submission endpoint is mounted before the JWT
+  // middleware; it carries its own per-IP limiter + honeypot. Only POST /
+  // is defined here — every other method/path falls through to the
+  // authenticated admin router mounted below.
+  app.use(
+    '/api/partnership-requests',
+    createPublicPartnershipRouter(rateLimiters.partnershipSubmit)
+  );
   app.use('/api', createAuthMiddleware(jwtSecret));
   // Global flood guard + heavier-endpoint limiters (W-1). Mounted after the
   // public auth routes and the health/cover endpoints above.
@@ -137,6 +150,7 @@ export function createApp({
   app.use('/api/stats', createStatsRouter());
   app.use('/api/notifications', createNotificationsRouter());
   app.use('/api/news', createNewsRouter({ photoTokenReadLimiter: rateLimiters.photoTokenRead }));
+  app.use('/api/partnership-requests', createPartnershipRequestsRouter());
   app.use('/api/settings', createSettingsRouter());
   app.use('/api/excel', createExcelRouter());
 

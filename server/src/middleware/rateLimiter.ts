@@ -2,6 +2,7 @@ import type { Request, RequestHandler } from 'express';
 import mongoose from 'mongoose';
 import rateLimit, { ipKeyGenerator } from 'express-rate-limit';
 import {
+  PARTNERSHIP_SUBMIT_RATE_PER_IP,
   PHOTO_READ_RATE_PER_USER,
   PHOTO_UPLOAD_RATE_PER_USER,
 } from '../constants/enums.js';
@@ -23,6 +24,7 @@ export interface RateLimiterOverrides {
   photoUpload?: Partial<RateLimitWindowConfig>;
   photoRead?: Partial<RateLimitWindowConfig>;
   photoTokenRead?: Partial<RateLimitWindowConfig>;
+  partnershipSubmit?: Partial<RateLimitWindowConfig>;
 }
 
 export interface AppRateLimiters {
@@ -35,6 +37,7 @@ export interface AppRateLimiters {
   photoUpload: RequestHandler;
   photoRead: RequestHandler;
   photoTokenRead: RequestHandler;
+  partnershipSubmit: RequestHandler;
 }
 
 const DEFAULT_LOGIN_CONFIG: RateLimitWindowConfig = {
@@ -103,6 +106,13 @@ const DEFAULT_PHOTO_READ_CONFIG: RateLimitWindowConfig = {
 const DEFAULT_PHOTO_TOKEN_READ_CONFIG: RateLimitWindowConfig = {
   windowMs: 3_600_000,
   limit: 6000,
+};
+
+// Public partnership form: strict per-IP cap (the form is unauthenticated,
+// so the limit is the first anti-spam layer alongside the honeypot field).
+const DEFAULT_PARTNERSHIP_SUBMIT_CONFIG: RateLimitWindowConfig = {
+  windowMs: 3_600_000,
+  limit: PARTNERSHIP_SUBMIT_RATE_PER_IP,
 };
 
 const PHOTO_RATE_LIMIT_MESSAGE = 'محاولات كثيرة — حاول مرة أخرى لاحقاً';
@@ -244,6 +254,11 @@ export function createAppRateLimiters(overrides: RateLimiterOverrides = {}): App
       DEFAULT_PHOTO_TOKEN_READ_CONFIG,
       overrides.photoTokenRead,
       PHOTO_RATE_LIMIT_MESSAGE
+    ),
+    partnershipSubmit: buildRateLimiter(
+      DEFAULT_PARTNERSHIP_SUBMIT_CONFIG,
+      overrides.partnershipSubmit,
+      'تم تجاوز الحد المسموح به لطلبات الشراكة، يرجى الانتظار والمحاولة لاحقاً'
     ),
   };
 }
