@@ -75,7 +75,7 @@ export function FacultyComparisonChart({ faculties }: FacultyComparisonChartProp
                 <Bar
                   dataKey="approvedHours"
                   name={AR.analytics.facultyHoursSeries}
-                  fill="#1f4e79"
+                  fill="#082773"
                   radius={[6, 6, 0, 0]}
                 />
                 <Bar

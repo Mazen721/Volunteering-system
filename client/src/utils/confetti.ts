@@ -19,7 +19,7 @@ export function triggerCelebration() {
       particleCount: 70,
       spread: 65,
       origin: { y: 0.6 },
-      colors: ['#091b3f', '#1f4e79', '#92845c', '#d4af37'],
+      colors: ['#091b3f', '#082773', '#92845c', '#d4af37'],
       disableForReducedMotion: true,
     });
   } catch {

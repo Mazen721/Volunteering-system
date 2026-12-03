@@ -14,7 +14,7 @@ import { AR } from '../../constants/ar';
 import type { CategoryStatsRow, FacultyStatsRow } from '../../types';
 import { formatNumber, formatPercent } from '../../utils/format';
 
-const CATEGORY_BAR_COLORS = ['#1f4e79', '#c9a227', '#0f766e', '#7c3aed'];
+const CATEGORY_BAR_COLORS = ['#082773', '#c9a227', '#0f766e', '#7c3aed'];
 
 function computeBarWidth(hours: number, maxHours: number): number {
   if (hours <= 0 || maxHours <= 0) {
@@ -98,7 +98,7 @@ function SingleFacultyBreakdown({ categories }: SingleFacultyBreakdownProps) {
                 <Bar
                   dataKey="approvedHours"
                   name={AR.analytics.facultyHoursSeries}
-                  fill="#1f4e79"
+                  fill="#082773"
                   radius={[0, 8, 8, 0]}
                   barSize={15}
                 >

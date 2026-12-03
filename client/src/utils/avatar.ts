@@ -10,7 +10,7 @@ export interface AvatarIdentity {
 
 /** Six deep, white-text-safe tones aligned with the navy/gold identity. */
 export const AVATAR_PALETTE = [
-  '#1f4e79', // deep navy
+  '#082773', // deep navy
   '#0f766e', // deep teal
   '#7f1d3a', // burgundy
   '#556b2f', // olive

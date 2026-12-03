@@ -60,9 +60,9 @@ export function MonthlyHoursChart({ months }: MonthlyHoursChartProps) {
                 type="monotone"
                 dataKey="approvedHours"
                 name={AR.analytics.monthlyHoursSeries}
-                stroke="#1f4e79"
+                stroke="#082773"
                 strokeWidth={3}
-                dot={{ r: 4, fill: '#d4af37', stroke: '#1f4e79', strokeWidth: 2 }}
+                dot={{ r: 4, fill: '#d4af37', stroke: '#082773', strokeWidth: 2 }}
                 activeDot={{ r: 6 }}
               />
             </LineChart>

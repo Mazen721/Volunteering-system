@@ -218,7 +218,7 @@ export function OpportunityManageCard({
               type="button"
               disabled={busy}
               onClick={() => onComplete(opportunity)}
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-[#c9a227] hover:bg-[#b28e1f] text-[#122f4a] border border-[#c9a227] text-[11px] font-black transition cursor-pointer disabled:opacity-60 shadow-sm shadow-[#c9a227]/30"
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-[#c9a227] hover:bg-[#b28e1f] text-[#04143b] border border-[#c9a227] text-[11px] font-black transition cursor-pointer disabled:opacity-60 shadow-sm shadow-[#c9a227]/30"
             >
               <BadgeCheck className="w-3.5 h-3.5" />
               <span>{AR.opportunities.completeBtn}</span>

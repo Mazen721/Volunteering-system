@@ -193,7 +193,7 @@ export function ImportExportPage() {
                     onClick={() => applyReportPreset(key)}
                     className={
                       isActive
-                        ? 'px-3 py-1.5 rounded-full bg-[#c9a227] text-[#122f4a] text-[11px] font-black shadow-sm transition cursor-pointer'
+                        ? 'px-3 py-1.5 rounded-full bg-[#c9a227] text-[#04143b] text-[11px] font-black shadow-sm transition cursor-pointer'
                         : 'px-3 py-1.5 rounded-full bg-white border border-slate-200 text-slate-600 hover:border-[#c9a227]/70 hover:text-slate-800 text-[11px] font-bold transition cursor-pointer'
                     }
                   >
@@ -274,7 +274,7 @@ export function ImportExportPage() {
             <Link
               to={reportHref}
               data-testid="report-export-link"
-              className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-[#c9a227] hover:bg-[#b28e1f] text-[#122f4a] text-xs font-black transition shadow-md"
+              className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-[#c9a227] hover:bg-[#b28e1f] text-[#04143b] text-xs font-black transition shadow-md"
             >
               <FileText className="w-4 h-4" />
               <span>{AR.report.exportButton}</span>

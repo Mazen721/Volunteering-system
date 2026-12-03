@@ -27,7 +27,7 @@ export function OpportunityRow({ opportunity, suggested = false, myStatus }: Opp
 
   return (
     <article
-      className={`bg-white rounded-3xl shadow-[0_6px_24px_-12px_rgba(18,47,74,0.18)] overflow-hidden flex flex-col sm:flex-row ${
+      className={`bg-white rounded-3xl shadow-[0_6px_24px_-12px_rgba(4,20,59,0.18)] overflow-hidden flex flex-col sm:flex-row ${
         isApplied ? 'ring-2 ring-mnu-gold/70' : ''
       }`}
     >

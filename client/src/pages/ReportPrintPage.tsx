@@ -34,7 +34,7 @@ function ReportSection({
       className={`${table ? 'report-table-section' : 'report-section'} mt-6`}
     >
       <div className="mb-3 border-r-4 border-[#c9a227] pr-3">
-        <h2 className="text-base font-black text-[#122f4a]">{title}</h2>
+        <h2 className="text-base font-black text-[#04143b]">{title}</h2>
         <p className="text-[11px] font-semibold text-slate-500 mt-0.5">{subtitle}</p>
       </div>
       {children}
@@ -83,10 +83,10 @@ function KpiGrid({ report }: { report: VolunteeringReport }) {
       {cards.map((card) => (
         <article
           key={card.label}
-          className="rounded-2xl border border-slate-200 border-t-4 border-t-[#122f4a] bg-white px-4 py-3"
+          className="rounded-2xl border border-slate-200 border-t-4 border-t-[#04143b] bg-white px-4 py-3"
         >
           <p className="text-[11px] font-bold text-slate-500">{card.label}</p>
-          <p className="mt-1 text-2xl font-black text-[#122f4a]">{card.value}</p>
+          <p className="mt-1 text-2xl font-black text-[#04143b]">{card.value}</p>
           <p className="mt-0.5 text-[11px] font-bold text-[#8a6d1d]">{card.note}</p>
         </article>
       ))}
@@ -310,7 +310,7 @@ function ReportBody({ report }: { report: VolunteeringReport }) {
 
   return (
     <div className="report-sheet bg-white px-6 py-6 text-slate-800 shadow-xl print:shadow-none">
-      <header className="overflow-hidden rounded-3xl bg-[#122f4a] text-white">
+      <header className="overflow-hidden rounded-3xl bg-[#04143b] text-white">
         <div className="flex items-center justify-between gap-4 px-6 py-5">
           <div className="flex items-center gap-3">
             <span className="rounded-full bg-white p-1">
@@ -322,7 +322,7 @@ function ReportBody({ report }: { report: VolunteeringReport }) {
             </div>
           </div>
           <div className="flex flex-col items-end gap-1.5">
-            <span className="rounded-full bg-[#c9a227] px-3 py-1.5 text-[11px] font-black text-[#122f4a]">
+            <span className="rounded-full bg-[#c9a227] px-3 py-1.5 text-[11px] font-black text-[#04143b]">
               {scopeLabel}
             </span>
             <span
@@ -342,7 +342,7 @@ function ReportBody({ report }: { report: VolunteeringReport }) {
       <dl className="mt-4 grid grid-cols-4 gap-3 text-[11px] font-bold" data-testid="report-meta">
         <div className="rounded-xl bg-slate-50 px-3 py-2.5">
           <dt className="text-slate-500">{AR.report.facultyScopePrefix}</dt>
-          <dd className="mt-0.5 text-[#122f4a]">
+          <dd className="mt-0.5 text-[#04143b]">
             {isUniversity
               ? AR.report.allFacultiesTarget
               : (report.meta.facultyName ?? report.meta.faculty)}
@@ -350,15 +350,15 @@ function ReportBody({ report }: { report: VolunteeringReport }) {
         </div>
         <div className="rounded-xl bg-slate-50 px-3 py-2.5">
           <dt className="text-slate-500">{AR.report.generatedAtLabel}</dt>
-          <dd className="mt-0.5 text-[#122f4a]">{formatDateTimeAr(report.meta.generatedAt)}</dd>
+          <dd className="mt-0.5 text-[#04143b]">{formatDateTimeAr(report.meta.generatedAt)}</dd>
         </div>
         <div className="rounded-xl bg-slate-50 px-3 py-2.5">
           <dt className="text-slate-500">{AR.report.generatedByLabel}</dt>
-          <dd className="mt-0.5 text-[#122f4a]">{report.meta.generatedBy.fullName}</dd>
+          <dd className="mt-0.5 text-[#04143b]">{report.meta.generatedBy.fullName}</dd>
         </div>
         <div className="rounded-xl bg-slate-50 px-3 py-2.5">
           <dt className="text-slate-500">{AR.report.roleLabel}</dt>
-          <dd className="mt-0.5 text-[#122f4a]">{AR.roles[report.meta.generatedBy.role]}</dd>
+          <dd className="mt-0.5 text-[#04143b]">{AR.roles[report.meta.generatedBy.role]}</dd>
         </div>
       </dl>
 
@@ -380,7 +380,7 @@ function ReportBody({ report }: { report: VolunteeringReport }) {
       <OpportunitiesTable report={report} />
 
       <footer className="mt-8 border-t-2 border-[#c9a227] pt-3 text-center">
-        <p className="text-xs font-black text-[#122f4a]">{AR.report.footerCenter}</p>
+        <p className="text-xs font-black text-[#04143b]">{AR.report.footerCenter}</p>
         <p className="mt-0.5 text-[10px] font-semibold text-slate-500">{AR.report.footerNote}</p>
       </footer>
     </div>
@@ -442,7 +442,7 @@ export function ReportPrintPage() {
           type="button"
           onClick={() => window.print()}
           disabled={!report}
-          className="inline-flex items-center gap-2 rounded-xl bg-[#122f4a] px-5 py-2.5 text-xs font-bold text-white shadow-md transition hover:bg-[#1f4e79] disabled:opacity-50 cursor-pointer"
+          className="inline-flex items-center gap-2 rounded-xl bg-[#04143b] px-5 py-2.5 text-xs font-bold text-white shadow-md transition hover:bg-[#082773] disabled:opacity-50 cursor-pointer"
         >
           <Printer className="h-4 w-4 text-[#d4af37]" />
           <span>{AR.report.printButton}</span>
@@ -452,7 +452,7 @@ export function ReportPrintPage() {
       <main className="mx-auto max-w-[820px]">
         {loading && !report ? (
           <div className="rounded-3xl bg-white px-6 py-16 text-center shadow-xl" role="status">
-            <RefreshCw className="mx-auto h-7 w-7 animate-spin text-[#1f4e79]" />
+            <RefreshCw className="mx-auto h-7 w-7 animate-spin text-[#082773]" />
             <p className="mt-3 text-sm font-black text-slate-700">{AR.report.loading}</p>
           </div>
         ) : error && !report ? (
@@ -463,7 +463,7 @@ export function ReportPrintPage() {
             <button
               type="button"
               onClick={() => void reload()}
-              className="mt-4 inline-flex items-center gap-2 rounded-xl bg-[#122f4a] px-4 py-2.5 text-xs font-bold text-white cursor-pointer"
+              className="mt-4 inline-flex items-center gap-2 rounded-xl bg-[#04143b] px-4 py-2.5 text-xs font-bold text-white cursor-pointer"
             >
               <RefreshCw className="h-4 w-4" />
               <span>{AR.report.retryButton}</span>

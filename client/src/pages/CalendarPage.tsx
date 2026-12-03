@@ -247,7 +247,7 @@ export function CalendarPage() {
                           onClick={() => handleSelectDay(cell.key, cell.inMonth, cell.day)}
                           className={`flex min-h-[3.6rem] cursor-pointer flex-col bg-white text-start transition hover:bg-mnu-50/60 focus-visible:outline-2 focus-visible:outline-mnu-gold sm:min-h-[7.25rem] ${
                             cell.inMonth ? '' : 'bg-slate-50'
-                          } ${isSelected ? 'bg-mnu-50 shadow-[inset_0_0_0_2px_#122f4a]' : ''} ${
+                          } ${isSelected ? 'bg-mnu-50 shadow-[inset_0_0_0_2px_#04143b]' : ''} ${
                             !isSelected && hasLive ? 'shadow-[inset_0_0_0_2px_#fda4af]' : ''
                           }`}
                         >

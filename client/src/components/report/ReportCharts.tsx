@@ -23,8 +23,8 @@ import type {
 } from '../../types';
 import { formatNumber, formatPercent } from '../../utils/format';
 
-const NAVY = '#122f4a';
-const BLUE = '#1f4e79';
+const NAVY = '#04143b';
+const BLUE = '#082773';
 const GOLD = '#c9a227';
 const EMERALD = '#10b981';
 const ROSE = '#e11d48';
@@ -47,7 +47,7 @@ function ChartShell({
       className="report-chart-card rounded-2xl border border-slate-200 bg-white p-4"
     >
       <div className="mb-3">
-        <h3 className="text-sm font-black text-[#122f4a]">{title}</h3>
+        <h3 className="text-sm font-black text-[#04143b]">{title}</h3>
         <p className="text-[11px] font-semibold text-slate-500 mt-0.5">{subtitle}</p>
       </div>
       {children}

@@ -243,7 +243,7 @@ export function CompleteOpportunityDialog({
               type="button"
               onClick={() => void handleConfirm()}
               disabled={completing || loadingDetails || !counters}
-              className="px-5 py-2.5 rounded-xl bg-[#c9a227] hover:bg-[#b28e1f] disabled:opacity-60 text-[#122f4a] text-xs font-black transition shadow-md shadow-[#c9a227]/25 cursor-pointer"
+              className="px-5 py-2.5 rounded-xl bg-[#c9a227] hover:bg-[#b28e1f] disabled:opacity-60 text-[#04143b] text-xs font-black transition shadow-md shadow-[#c9a227]/25 cursor-pointer"
             >
               {completing ? AR.opportunities.completing : AR.opportunities.confirmCompleteBtn}
             </button>

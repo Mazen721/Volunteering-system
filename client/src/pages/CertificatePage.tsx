@@ -193,7 +193,7 @@ export function CertificatePage() {
               <button
                 type="button"
                 onClick={() => window.print()}
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#091b3f] hover:bg-[#1f4e79] border border-[#92845c]/50 text-white text-xs font-bold transition shadow-md shadow-[#091b3f]/15 cursor-pointer"
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#091b3f] hover:bg-[#082773] border border-[#92845c]/50 text-white text-xs font-bold transition shadow-md shadow-[#091b3f]/15 cursor-pointer"
               >
                 <Printer className="w-4 h-4 text-[#d4af37]" />
                 <span>{AR.certificate.printButton}</span>

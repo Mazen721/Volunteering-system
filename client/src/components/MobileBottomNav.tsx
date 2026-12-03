@@ -138,7 +138,7 @@ export function MobileBottomNav() {
         aria-label={AR.nav.bottomNav}
         className="fixed inset-x-2 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-50 lg:hidden print:hidden"
       >
-        <div className="flex items-stretch justify-around gap-0.5 rounded-[28px] bg-mnu-700/95 p-1.5 shadow-[0_18px_36px_rgba(18,47,74,0.4)] ring-1 ring-white/10 backdrop-blur-md">
+        <div className="flex items-stretch justify-around gap-0.5 rounded-[28px] bg-mnu-700/95 p-1.5 shadow-[0_18px_36px_rgba(4,20,59,0.4)] ring-1 ring-white/10 backdrop-blur-md">
           {primaryItems.map((item) => (
             <DockItem
               key={item.to}

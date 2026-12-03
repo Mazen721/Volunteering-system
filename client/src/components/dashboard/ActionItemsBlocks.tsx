@@ -11,7 +11,7 @@ const ACTION = AR.dashboard.actionItems;
 
 function CountBadge({ count }: { count: number }) {
   return (
-    <span className="inline-flex items-center justify-center min-w-7 h-7 px-2 rounded-full bg-[#c9a227] text-[#122f4a] text-xs font-black shadow-sm">
+    <span className="inline-flex items-center justify-center min-w-7 h-7 px-2 rounded-full bg-[#c9a227] text-[#04143b] text-xs font-black shadow-sm">
       {formatNumber(count)}
     </span>
   );
@@ -80,7 +80,7 @@ export function ActionItemsBlocks({ actionItems }: ActionItemsBlocksProps) {
         >
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="flex items-start gap-3 min-w-0">
-              <div className="w-11 h-11 rounded-2xl bg-[#c9a227] text-[#122f4a] flex items-center justify-center shrink-0 shadow-md shadow-[#c9a227]/30">
+              <div className="w-11 h-11 rounded-2xl bg-[#c9a227] text-[#04143b] flex items-center justify-center shrink-0 shadow-md shadow-[#c9a227]/30">
                 <Flag className="w-6 h-6" />
               </div>
               <div className="min-w-0">

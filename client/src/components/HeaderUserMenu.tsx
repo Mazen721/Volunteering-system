@@ -82,7 +82,7 @@ export function HeaderUserMenu({ variant }: HeaderUserMenuProps) {
     <>
       <span
         aria-hidden="true"
-        className="absolute -top-0.5 -end-0.5 h-2.5 w-2.5 rounded-full bg-mnu-gold ring-2 ring-[#1f4e79]"
+        className="absolute -top-0.5 -end-0.5 h-2.5 w-2.5 rounded-full bg-mnu-gold ring-2 ring-[#082773]"
       />
       <span className="sr-only">{AR.profilePhoto.headerNoticeLabel}</span>
     </>

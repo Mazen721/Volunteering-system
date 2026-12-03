@@ -13,7 +13,7 @@ import { listAllVolunteersWithStats } from './volunteer.service.js';
 const HEADER_FILL: ExcelJS.Fill = {
   type: 'pattern',
   pattern: 'solid',
-  fgColor: { argb: 'FF1F4E79' },
+  fgColor: { argb: 'FF04143B' },
 };
 const HEADER_FONT: Partial<ExcelJS.Font> = { bold: true, color: { argb: 'FFFFFFFF' } };
 

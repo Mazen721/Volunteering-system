@@ -34,7 +34,7 @@ export function ParticipationFunnelChart({ funnel }: ParticipationFunnelChartPro
           key: 'applied',
           stageLabel: AR.analytics.funnelStages.applied,
           count: funnel.applied,
-          fill: '#1f4e79',
+          fill: '#082773',
         },
         {
           key: 'accepted',

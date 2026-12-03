@@ -1,11 +1,11 @@
 @import 'tailwindcss';
 
 @theme {
-  --color-mnu-50: #f0f5fa;
-  --color-mnu-100: #e1ebd4;
-  --color-mnu-500: #1f4e79;
-  --color-mnu-600: #183e61;
-  --color-mnu-700: #122f4a;
+  --color-mnu-50: #d1defc;
+  --color-mnu-100: #a9c0f9;
+  --color-mnu-500: #082773;
+  --color-mnu-600: #061d56;
+  --color-mnu-700: #04143b;
   --color-mnu-gold: #d4af37;
   --color-mnu-emerald: #10b981;
   --color-cert-paper: #ffffff;
@@ -29,7 +29,7 @@ body {
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
   border: 1px solid rgba(255, 255, 255, 0.5);
-  box-shadow: 0 10px 30px rgba(31, 78, 121, 0.08);
+  box-shadow: 0 10px 30px rgba(8, 39, 115, 0.08);
 }
 
 /* News card hover/focus depth: this rule must live at the same (unlayered)
@@ -37,11 +37,11 @@ body {
    otherwise lose to the .glass-card shadow above and never apply. */
 .news-card:hover,
 .news-card:focus-visible {
-  box-shadow: 0 20px 40px rgba(31, 78, 121, 0.18);
+  box-shadow: 0 20px 40px rgba(8, 39, 115, 0.18);
 }
 
 .glass-nav {
-  background: rgba(31, 78, 121, 0.95);
+  background: rgba(4, 20, 59, 0.95);
   backdrop-filter: blur(10px);
 }
 
@@ -63,12 +63,12 @@ body {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #1f4e79;
+  background: #082773;
   border-radius: 10px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #122f4a;
+  background: #04143b;
 }
 
 .shimmer {
@@ -241,12 +241,12 @@ body {
 }
 
 .report-table th {
-  background: #122f4a;
+  background: #04143b;
   color: #ffffff;
   font-weight: 800;
   text-align: right;
   padding: 7px 8px;
-  border: 1px solid #122f4a;
+  border: 1px solid #04143b;
   white-space: nowrap;
 }
 
@@ -264,7 +264,7 @@ body {
 .report-total-row td {
   background: #eef4fa !important;
   font-weight: 900;
-  color: #122f4a !important;
+  color: #04143b !important;
   border-top: 2px solid #c9a227;
 }
 
