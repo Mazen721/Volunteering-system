@@ -160,7 +160,7 @@ const mswServer = setupServer(
     return HttpResponse.json({ user: activeUser });
   }),
   http.get(`${API_BASE}/opportunities/:id/live`, () => HttpResponse.json(liveResponse)),
-  http.get(`${API_BASE}/opportunities/:id/checkin-token`, () => {
+  http.post(`${API_BASE}/opportunities/:id/checkin-token`, () => {
     tokenCounter += 1;
     return HttpResponse.json({
       token: `qr-token-${tokenCounter}`,

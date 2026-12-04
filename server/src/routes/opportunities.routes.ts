@@ -49,7 +49,8 @@ const passThroughMiddleware: RequestHandler = (_req, _res, next) => next();
  */
 export function createOpportunitiesRouter(
   jwtSecret: string,
-  checkInRateLimiter: RequestHandler = passThroughMiddleware
+  checkInRateLimiter: RequestHandler = passThroughMiddleware,
+  checkInTokenRateLimiter: RequestHandler = passThroughMiddleware
 ): express.Router {
   const router = express.Router();
   router.use(requireRole('admin', 'dean', 'student'));
@@ -126,8 +127,13 @@ export function createOpportunitiesRouter(
     res.json({ application });
   });
 
-  router.get(
+  // m7: issuing a token ROTATES the opportunity's check-in nonce — a
+  // state mutation that never belonged on a GET. It is a POST now, with
+  // its own per-user rate limiter; the live page's 30 s polling and the
+  // attendance-deputy flow use it unchanged apart from the method.
+  router.post(
     '/:id/checkin-token',
+    checkInTokenRateLimiter,
     requireRole('admin', 'dean', 'student'),
     async (req, res) => {
       const result = await generateCheckInToken(getRouteId(req), req.user!, jwtSecret);

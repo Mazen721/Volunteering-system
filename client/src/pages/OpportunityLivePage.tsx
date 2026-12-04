@@ -40,7 +40,9 @@ async function fetchLiveOpportunity(opportunityId: string): Promise<LiveOpportun
 }
 
 async function fetchCheckInToken(opportunityId: string): Promise<CheckInTokenResponse> {
-  const response = await apiClient.get<CheckInTokenResponse>(
+  // POST, not GET: issuing a token rotates the check-in nonce server-side
+  // (audit m7), so the safe-method verb no longer applies.
+  const response = await apiClient.post<CheckInTokenResponse>(
     `/opportunities/${encodeURIComponent(opportunityId)}/checkin-token`
   );
   return response.data;

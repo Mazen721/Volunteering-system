@@ -11,8 +11,8 @@ import { AvatarCropDialog } from '../components/AvatarCropDialog';
 import { ApplicantsModal } from '../components/opportunities/ApplicantsModal';
 import { LiveAttendeesTable } from '../components/opportunities/LiveAttendeesTable';
 import { VolunteersTable } from '../components/volunteers/VolunteersTable';
-import { AuthProvider } from '../context/AuthContext';
-import { ToastProvider } from '../context/ToastContext';
+import { AuthProvider } from '../context/AuthProvider';
+import { ToastProvider } from '../context/ToastProvider';
 import {
   clampCropState,
   isSourceLargeEnough,

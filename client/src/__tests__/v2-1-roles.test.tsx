@@ -9,7 +9,7 @@ import { Navbar } from '../components/Navbar';
 import { ProtectedRoute } from '../components/ProtectedRoute';
 import { AR } from '../constants/ar';
 import { FACULTIES } from '../constants/enums';
-import { AuthProvider } from '../context/AuthContext.tsx';
+import { AuthProvider } from '../context/AuthProvider.tsx';
 import { LoginPage } from '../pages/LoginPage';
 import type { AuthUser } from '../types';
 

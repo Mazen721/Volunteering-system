@@ -7,7 +7,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { ProtectedRoute } from '../components/ProtectedRoute';
 import { AR } from '../constants/ar';
 import { FACULTIES } from '../constants/enums';
-import { AuthProvider } from '../context/AuthContext.tsx';
+import { AuthProvider } from '../context/AuthProvider.tsx';
 import { LoginPage } from '../pages/LoginPage';
 import type { AuthUser, DemoAccount } from '../types';
 

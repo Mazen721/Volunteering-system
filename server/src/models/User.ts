@@ -40,6 +40,8 @@ export interface UserDoc {
   hasPhoto: boolean;
   photoVersion: number;
   photoRemovedNoticeAt: Date | null;
+  /** Session revocation counter (audit B2): bumped on password change/reset and on disable. */
+  tokenVersion: number;
 }
 
 export interface UserLean extends UserDoc {
@@ -188,6 +190,14 @@ const userSchema = new mongoose.Schema<UserDoc>(
     photoRemovedNoticeAt: {
       type: Date,
       default: null,
+    },
+    // B2: issued JWTs carry this value as the `tv` claim; the auth
+    // middleware rejects any token whose claim no longer matches, so a
+    // password change/reset or an account disable revokes every existing
+    // session immediately instead of at the 7-day token expiry.
+    tokenVersion: {
+      type: Number,
+      default: 0,
     },
   },
   { timestamps: true }

@@ -39,7 +39,10 @@ describe('validateEnv', () => {
 });
 
 describe('GET /api/health', () => {
-  it('returns_ok_json_and_cors_header_for_client_origin', async () => {
+  // This file never connects Mongoose, so it exercises the M6 degraded
+  // state: the endpoint must answer 503 (not a false ok) while CORS
+  // headers keep working on the response.
+  it('reports_degraded_without_a_database_and_keeps_cors_header', async () => {
     const app = createApp({ clientUrl: 'http://localhost:5173', jwtSecret: 'test-secret' });
     const server = await startTestServer(app);
 
@@ -47,10 +50,10 @@ describe('GET /api/health', () => {
       const response = await fetch(`${server.baseUrl}/api/health`, {
         headers: { Origin: 'http://localhost:5173' },
       });
-      const body = await readJson<{ status: string }>(response);
+      const body = await readJson<{ status: string; db: string }>(response);
 
-      assert.equal(response.status, 200);
-      assert.deepEqual(body, { status: 'ok' });
+      assert.equal(response.status, 503);
+      assert.deepEqual(body, { status: 'degraded', db: 'down' });
       assert.equal(response.headers.get('access-control-allow-origin'), 'http://localhost:5173');
     } finally {
       await server.close();
@@ -68,7 +71,7 @@ describe('GET /api/health', () => {
       const response = await fetch(`${server.baseUrl}/api/health`, {
         headers: { Origin: 'https://mnu-volunteers.vercel.app' },
       });
-      assert.equal(response.status, 200);
+      assert.equal(response.status, 503);
       assert.equal(
         response.headers.get('access-control-allow-origin'),
         'https://mnu-volunteers.vercel.app'

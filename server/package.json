@@ -5,11 +5,11 @@
   "type": "module",
   "scripts": {
     "dev": "node --import tsx --watch src/server.ts",
-    "start": "node --import tsx src/server.ts",
+    "start": "node dist/server.js",
     "seed": "node --import tsx src/seed/seed.ts",
     "seed:news": "node --import tsx src/seed/newsSeed.ts",
     "test": "node --import tsx --test tests/*.test.ts",
-    "build": "node ./node_modules/typescript/bin/tsc --noEmit",
+    "build": "node ./node_modules/typescript/bin/tsc --noEmit && node ./node_modules/typescript/bin/tsc -p tsconfig.build.json",
     "typecheck": "node ./node_modules/typescript/bin/tsc --noEmit",
     "lint": "node ./node_modules/eslint/bin/eslint.js .",
     "format": "node ./node_modules/prettier/bin/prettier.cjs --write .",

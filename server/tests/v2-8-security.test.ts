@@ -362,7 +362,8 @@ describe('Phase V2-8 Security Hardening, Demo Seed & End-to-End Walkthrough', ()
       const qrTokenRes = await apiJson<{ token: string }>(
         server.baseUrl,
         `/api/opportunities/${liveOppId}/checkin-token`,
-        adminToken
+        adminToken,
+        { method: 'POST' }
       );
       assert.equal(qrTokenRes.status, 200);
 

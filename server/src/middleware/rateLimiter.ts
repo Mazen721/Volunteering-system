@@ -18,6 +18,7 @@ export interface RateLimiterOverrides {
   loginIp?: Partial<RateLimitWindowConfig>;
   register?: Partial<RateLimitWindowConfig>;
   checkIn?: Partial<RateLimitWindowConfig>;
+  checkInToken?: Partial<RateLimitWindowConfig>;
   global?: Partial<RateLimitWindowConfig>;
   excelImport?: Partial<RateLimitWindowConfig>;
   report?: Partial<RateLimitWindowConfig>;
@@ -31,6 +32,7 @@ export interface AppRateLimiters {
   login: RequestHandler;
   register: RequestHandler;
   checkIn: RequestHandler;
+  checkInToken: RequestHandler;
   global: RequestHandler;
   excelImport: RequestHandler;
   report: RequestHandler;
@@ -198,6 +200,16 @@ export function createAppRateLimiters(overrides: RateLimiterOverrides = {}): App
       DEFAULT_CHECKIN_CONFIG,
       overrides.checkIn,
       'تم تجاوز الحد المسموح به لمحاولات تسجيل الحضور، يرجى الانتظار قليلاً ثم المحاولة مرة أخرى',
+      checkInUserKey
+    ),
+    // m7: issuing a check-in token rotates the opportunity's nonce (a
+    // state change), so the endpoint is a rate-limited POST now. The live
+    // page polls every 30 s (= 120/hour); 300 per 15 minutes per user is
+    // 10x that cadence while still stopping rotation spam.
+    checkInToken: buildRateLimiter(
+      { windowMs: 15 * 60 * 1000, limit: 300 },
+      overrides.checkInToken,
+      'تم تجاوز الحد المسموح به لطلبات رمز الحضور، يرجى الانتظار قليلاً ثم المحاولة مرة أخرى',
       checkInUserKey
     ),
     global: buildRateLimiter(

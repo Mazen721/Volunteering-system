@@ -252,16 +252,39 @@ export async function moderateRemovePhoto(
       reason: input.reason ?? null,
     });
   } catch {
-    await User.findByIdAndUpdate(target._id, {
+    await restorePhotoIfRemovalStands(target);
+    throw new AppError(500, 'حدث خطأ غير متوقع، حاول مرة أخرى');
+  }
+}
+
+/**
+ * Compensation for a failed post-removal write (audit m5): restores the
+ * removed photo ONLY when the document is still in the exact state the
+ * removal left behind (empty photo, hasPhoto=false, photoVersion bumped
+ * exactly once). The previous unconditional restore raced with the owner
+ * uploading a NEW photo in the meantime — it clobbered the new photo with
+ * the moderated one and rewound photoVersion. When a newer state exists
+ * the restore is skipped and the newer state wins.
+ */
+export async function restorePhotoIfRemovalStands(
+  target: UserLean & { photo: string }
+): Promise<void> {
+  await User.findOneAndUpdate(
+    {
+      _id: target._id,
+      photoVersion: target.photoVersion + 1,
+      hasPhoto: false,
+      photo: '',
+    },
+    {
       $set: {
         photo: target.photo,
         hasPhoto: target.hasPhoto,
         photoVersion: target.photoVersion,
         photoRemovedNoticeAt: target.photoRemovedNoticeAt,
       },
-    });
-    throw new AppError(500, 'حدث خطأ غير متوقع، حاول مرة أخرى');
-  }
+    }
+  );
 }
 
 /**

@@ -244,7 +244,8 @@ describe('Phase V2-6 Live Check-in & Idempotent Completion', () => {
     const tokenRes = await apiJson<CheckInTokenResult>(
       apiServer.baseUrl,
       `/api/opportunities/${opportunity._id}/checkin-token`,
-      dean.token
+      dean.token,
+      { method: 'POST' }
     );
     assert.equal(tokenRes.status, 200);
     assert.ok(tokenRes.body.token.length > 10);
@@ -354,7 +355,8 @@ describe('Phase V2-6 Live Check-in & Idempotent Completion', () => {
     const otherTokenRes = await apiJson<CheckInTokenResult>(
       apiServer.baseUrl,
       `/api/opportunities/${otherOpp._id}/checkin-token`,
-      admin.token
+      admin.token,
+      { method: 'POST' }
     );
     const wrongOppRes = await apiJson<ErrorResponse>(
       apiServer.baseUrl,
@@ -368,7 +370,8 @@ describe('Phase V2-6 Live Check-in & Idempotent Completion', () => {
     const validActiveTokenRes = await apiJson<CheckInTokenResult>(
       apiServer.baseUrl,
       `/api/opportunities/${activeOpp._id}/checkin-token`,
-      admin.token
+      admin.token,
+      { method: 'POST' }
     );
     const unacceptedRes = await apiJson<ErrorResponse>(
       apiServer.baseUrl,
@@ -382,7 +385,8 @@ describe('Phase V2-6 Live Check-in & Idempotent Completion', () => {
     const futureTokenRes = await apiJson<CheckInTokenResult>(
       apiServer.baseUrl,
       `/api/opportunities/${futureOpp._id}/checkin-token`,
-      admin.token
+      admin.token,
+      { method: 'POST' }
     );
     const outsideWindowRes = await apiJson<ErrorResponse>(
       apiServer.baseUrl,

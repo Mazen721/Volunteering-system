@@ -88,10 +88,13 @@ export function buildAdminCompat(user: PublicUser): AdminCompatIdentity | undefi
 }
 
 /**
- * Signs a role-scoped authentication JWT for a serialized user.
+ * Signs a role-scoped authentication JWT for a serialized user. The `tv`
+ * claim binds the token to the user's current tokenVersion (audit B2):
+ * bumping the version (password change/reset, disable) revokes the token
+ * at the auth middleware even though its 7-day expiry has not elapsed.
  */
-export function signAuthToken(user: PublicUser, jwtSecret: string): string {
-  return jwt.sign({ sub: user.id, role: user.role, email: user.email }, jwtSecret, {
+export function signAuthToken(user: PublicUser, jwtSecret: string, tokenVersion = 0): string {
+  return jwt.sign({ sub: user.id, role: user.role, email: user.email, tv: tokenVersion }, jwtSecret, {
     expiresIn: '7d',
   });
 }
@@ -104,7 +107,7 @@ async function issueLoginResult(user: UserLean, jwtSecret: string): Promise<Logi
   await User.updateOne({ _id: user._id }, { $set: { lastLoginAt: now } });
 
   const serialized = serializeUser({ ...user, lastLoginAt: now });
-  const token = signAuthToken(serialized, jwtSecret);
+  const token = signAuthToken(serialized, jwtSecret, user.tokenVersion ?? 0);
   const admin = buildAdminCompat(serialized);
 
   return admin ? { token, user: serialized, admin } : { token, user: serialized };
@@ -199,7 +202,11 @@ export async function updateOwnProfile(
 
   const updated = await User.findByIdAndUpdate(
     userId,
-    { $set: updates },
+    {
+      $set: updates,
+      // B2: changing the password revokes every other existing session.
+      ...(input.newPassword ? { $inc: { tokenVersion: 1 } } : {}),
+    },
     { returnDocument: 'after', runValidators: true }
   )
     .select('-passwordHash')

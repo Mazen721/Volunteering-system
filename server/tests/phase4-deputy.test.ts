@@ -244,7 +244,8 @@ describe('Phase 4 Attendance Deputy', () => {
     const tokenRes = await apiJson<CheckInTokenResult>(
       apiServer.baseUrl,
       `/api/opportunities/${opportunity._id}/checkin-token`,
-      deputy.token
+      deputy.token,
+      { method: 'POST' }
     );
     assert.equal(tokenRes.status, 200);
     assert.ok(tokenRes.body.token.length > 10);
@@ -298,7 +299,8 @@ describe('Phase 4 Attendance Deputy', () => {
     const tokenRes = await apiJson<ErrorResponse>(
       apiServer.baseUrl,
       `/api/opportunities/${opportunity._id}/checkin-token`,
-      classmate.token
+      classmate.token,
+      { method: 'POST' }
     );
     assert.equal(tokenRes.status, 404);
 

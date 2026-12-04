@@ -36,7 +36,18 @@ function extractBearerToken(authorizationHeader: string | undefined): string | n
   return token || null;
 }
 
-function verifyAuthSubject(token: string, jwtSecret: string): string | null {
+interface VerifiedAuthToken {
+  subject: string;
+  /**
+   * The token's `tv` claim (audit B2), or null for legacy tokens issued
+   * before tokenVersion existed. Legacy tokens skip the version check —
+   * they expire within their original 7-day lifetime — while every token
+   * issued since carries the claim and is fully revocable.
+   */
+  tokenVersion: number | null;
+}
+
+function verifyAuthSubject(token: string, jwtSecret: string): VerifiedAuthToken | null {
   try {
     const payload = jwt.verify(token, jwtSecret, { algorithms: ['HS256'] });
     if (typeof payload === 'string' || typeof payload.sub !== 'string') {
@@ -52,7 +63,9 @@ function verifyAuthSubject(token: string, jwtSecret: string): string | null {
     ) {
       return null;
     }
-    return payload.sub;
+    const tokenVersion =
+      typeof payload.tv === 'number' && Number.isInteger(payload.tv) ? payload.tv : null;
+    return { subject: payload.sub, tokenVersion };
   } catch {
     return null;
   }
@@ -120,14 +133,21 @@ export function createAuthMiddleware(jwtSecret: string): RequestHandler {
       return;
     }
 
-    const subject = verifyAuthSubject(token, jwtSecret);
-    if (!subject) {
+    const verified = verifyAuthSubject(token, jwtSecret);
+    if (!verified) {
       next(new AppError(401, 'جلسة الدخول غير صالحة أو منتهية'));
       return;
     }
 
-    const user = await User.findById(subject).select('-passwordHash').lean<UserLean>();
+    const user = await User.findById(verified.subject).select('-passwordHash').lean<UserLean>();
     if (!user) {
+      next(new AppError(401, 'جلسة الدخول غير صالحة أو منتهية'));
+      return;
+    }
+
+    // B2: a token whose version claim no longer matches the user's current
+    // tokenVersion was revoked by a password change/reset or a disable.
+    if (verified.tokenVersion !== null && verified.tokenVersion !== (user.tokenVersion ?? 0)) {
       next(new AppError(401, 'جلسة الدخول غير صالحة أو منتهية'));
       return;
     }

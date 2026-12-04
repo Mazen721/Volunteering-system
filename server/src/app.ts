@@ -2,6 +2,7 @@ import express from 'express';
 import compression from 'compression';
 import cors from 'cors';
 import helmet from 'helmet';
+import mongoose from 'mongoose';
 import { createAuthMiddleware } from './middleware/auth.js';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler.js';
 import type { RateLimiterOverrides } from './middleware/rateLimiter.js';
@@ -32,6 +33,34 @@ export interface CreateAppOptions {
   rateLimit?: RateLimiterOverrides;
   /** Photo capability-token secret; defaults to PHOTO_TOKEN_SECRET env, else jwtSecret. */
   photoTokenSecret?: string;
+}
+
+const HEALTH_PING_TIMEOUT_MS = 2000;
+
+/** True only when Mongoose is connected AND the server answers a ping. */
+async function probeDatabase(): Promise<boolean> {
+  if (mongoose.connection.readyState !== 1 || !mongoose.connection.db) {
+    return false;
+  }
+  let timer: NodeJS.Timeout | undefined;
+  try {
+    await Promise.race([
+      mongoose.connection.db.admin().ping(),
+      new Promise<never>((_resolve, reject) => {
+        timer = setTimeout(
+          () => reject(new Error('health ping timed out')),
+          HEALTH_PING_TIMEOUT_MS
+        );
+      }),
+    ]);
+    return true;
+  } catch {
+    return false;
+  } finally {
+    if (timer) {
+      clearTimeout(timer);
+    }
+  }
 }
 
 function parseAllowedOrigins(clientUrl: string): string | string[] {
@@ -75,8 +104,16 @@ export function createApp({
   // ~1 MB of image data, validated per-field) fits in the JSON body.
   app.use(express.json({ limit: '2mb' }));
 
-  app.get('/api/health', (_req, res) => {
-    res.json({ status: 'ok' });
+  // M6: the health endpoint probes MongoDB for real (readyState + ping,
+  // 2 s ceiling) instead of unconditionally reporting ok — a process whose
+  // database is down now answers 503/degraded so platform health checks
+  // (Railway) and operators see the truth.
+  app.get('/api/health', async (_req, res) => {
+    if (await probeDatabase()) {
+      res.json({ status: 'ok', db: 'ok' });
+      return;
+    }
+    res.status(503).json({ status: 'degraded', db: 'down' });
   });
 
   // Public cover images (see getOpportunityCoverImage): mounted before the
@@ -145,7 +182,10 @@ export function createApp({
   app.use('/api/registrations', createRegistrationsRouter());
   app.use('/api/volunteers', createVolunteersRouter());
   app.use('/api/activities', createActivitiesRouter());
-  app.use('/api/opportunities', createOpportunitiesRouter(jwtSecret, rateLimiters.checkIn));
+  app.use(
+    '/api/opportunities',
+    createOpportunitiesRouter(jwtSecret, rateLimiters.checkIn, rateLimiters.checkInToken)
+  );
   app.use('/api/applications', createApplicationsRouter());
   app.use('/api/stats', createStatsRouter());
   app.use('/api/notifications', createNotificationsRouter());

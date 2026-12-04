@@ -182,9 +182,16 @@ export async function updateUserAccount({
       ? await buildDeanScopedUpdate(targetUser, input, scope)
       : await buildAdminUpdate(targetUser, input);
 
+  // B2: a password reset (admin or dean temporary password) or a disable
+  // revokes the target's existing sessions immediately.
+  const revokesSessions = 'passwordHash' in updates || updates.status === 'disabled';
+
   const updated = await User.findByIdAndUpdate(
     targetUser._id,
-    { $set: updates },
+    {
+      $set: updates,
+      ...(revokesSessions ? { $inc: { tokenVersion: 1 } } : {}),
+    },
     { returnDocument: 'after', runValidators: true }
   )
     .select('-passwordHash')

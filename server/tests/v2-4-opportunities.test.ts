@@ -416,12 +416,14 @@ describe('Phase V2-4 Opportunities, Capacity & Waitlist Engine', () => {
     assert.equal(rejection.status, 200);
     assert.equal(rejection.body.application.status, 'rejected');
 
+    // M2: rejecting the accepted applicant frees the seat exactly like a
+    // withdrawal, so the next waitlisted applicant is promoted into it.
     const afterRejection = await Opportunity.findById(opportunity._id).lean<OpportunityLean>();
-    assert.equal(afterRejection?.acceptedCounts.student, 0);
-    const thirdStillWaitlisted = await Application.findById(
+    assert.equal(afterRejection?.acceptedCounts.student, 1);
+    const thirdPromotedByRejection = await Application.findById(
       thirdApply.body.application._id
     ).lean<ApplicationLean>();
-    assert.equal(thirdStillWaitlisted?.status, 'waitlisted');
+    assert.equal(thirdPromotedByRejection?.status, 'accepted');
   });
 
   it('manual_mode_keeps_pending_then_accept_conflict_and_release', async () => {

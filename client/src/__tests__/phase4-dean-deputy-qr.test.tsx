@@ -144,7 +144,7 @@ const mswServer = setupServer(
     return HttpResponse.json({ user: activeUser });
   }),
   http.get(`${API_BASE}/opportunities/:id/live`, () => HttpResponse.json(liveResponse)),
-  http.get(`${API_BASE}/opportunities/:id/checkin-token`, () =>
+  http.post(`${API_BASE}/opportunities/:id/checkin-token`, () =>
     HttpResponse.json({ token: 'qr-token-1', expiresAt: '2026-11-18T12:00:45.000Z' })
   ),
   http.put(`${API_BASE}/opportunities/:id/deputy`, async ({ request }) => {

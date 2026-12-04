@@ -2,6 +2,7 @@ import mongoose from 'mongoose';
 import type { ApplicationStatus, VolunteerCategory } from '../constants/enums.js';
 import { Application } from '../models/Application.js';
 import type { ApplicationLean } from '../models/Application.js';
+import { Notification } from '../models/Notification.js';
 import { Opportunity } from '../models/Opportunity.js';
 import type { OpportunityLean } from '../models/Opportunity.js';
 import { Volunteer } from '../models/Volunteer.js';
@@ -96,27 +97,48 @@ async function releaseSlot(
 }
 
 /**
- * Promotes the earliest waitlisted applicant of a category into an available slot.
+ * Promotes the earliest waitlisted applicant of a category into an available
+ * slot and notifies them. Shared by every path that frees an accepted slot
+ * before the opportunity starts (student withdrawal, staff rejection): the
+ * audit's M2 gap was that only withdrawal promoted, so a staff rejection
+ * silently wasted the freed seat.
  */
 async function promoteNextWaitlisted(
-  opportunityId: mongoose.Types.ObjectId,
+  opportunity: OpportunityLean,
   category: VolunteerCategory
 ): Promise<ApplicationLean | null> {
-  const claimed = await tryClaimSlot(opportunityId, category);
+  const claimed = await tryClaimSlot(opportunity._id, category);
   if (!claimed) {
     return null;
   }
 
-  const promoted = await Application.findOneAndUpdate(
-    { opportunity: opportunityId, category, status: 'waitlisted' },
-    { $set: { status: 'accepted', decidedBy: null, decidedAt: new Date() } },
-    { sort: { appliedAt: 1, createdAt: 1 }, returnDocument: 'after' }
-  ).lean<ApplicationLean>();
+  let promoted: ApplicationLean | null;
+  try {
+    promoted = await Application.findOneAndUpdate(
+      { opportunity: opportunity._id, category, status: 'waitlisted' },
+      { $set: { status: 'accepted', decidedBy: null, decidedAt: new Date() } },
+      { sort: { appliedAt: 1, createdAt: 1 }, returnDocument: 'after' }
+    ).lean<ApplicationLean>();
+  } catch (error) {
+    // M1: a failed promotion update must not leak the claimed slot.
+    await releaseSlot(opportunity._id, category);
+    throw error;
+  }
 
   if (!promoted) {
-    await releaseSlot(opportunityId, category);
+    await releaseSlot(opportunity._id, category);
+    return null;
   }
-  return promoted ?? null;
+
+  await Notification.create({
+    user: promoted.user,
+    type: 'waitlist_promoted',
+    title: 'تم قبولك في فرصة تطوعية',
+    body: `تحرّر مقعد في فئتك وتم قبولك في فرصة «${opportunity.title}» التي كنت على قائمة انتظارها.`,
+    link: `/opportunities/${opportunity._id.toString()}`,
+    opportunity: opportunity._id,
+  });
+  return promoted;
 }
 
 function buildApplicationState(targetStatus: ApplicationStatus, note: string) {
@@ -186,11 +208,20 @@ export async function applyToOpportunity(
   const state = buildApplicationState(targetStatus, payload.note);
 
   if (existing) {
-    const reactivated = await Application.findOneAndUpdate(
-      { _id: existing._id, status: 'cancelled' },
-      { $set: state },
-      { returnDocument: 'after', runValidators: true }
-    ).lean<ApplicationLean>();
+    let reactivated: ApplicationLean | null;
+    try {
+      reactivated = await Application.findOneAndUpdate(
+        { _id: existing._id, status: 'cancelled' },
+        { $set: state },
+        { returnDocument: 'after', runValidators: true }
+      ).lean<ApplicationLean>();
+    } catch (error) {
+      // M1: any failure after the claim — not just a lost race — releases it.
+      if (targetStatus === 'accepted') {
+        await releaseSlot(opportunity._id, volunteer.category);
+      }
+      throw error;
+    }
 
     if (!reactivated) {
       if (targetStatus === 'accepted') {
@@ -212,10 +243,13 @@ export async function applyToOpportunity(
     });
     return created.toObject<ApplicationLean>();
   } catch (error) {
+    // M1: the claimed slot is released on EVERY create failure. Previously
+    // only the duplicate-key path released it, so a validation/driver error
+    // after a successful claim leaked the seat permanently.
+    if (targetStatus === 'accepted') {
+      await releaseSlot(opportunity._id, volunteer.category);
+    }
     if (isDuplicateKeyError(error)) {
-      if (targetStatus === 'accepted') {
-        await releaseSlot(opportunity._id, volunteer.category);
-      }
       throw new AppError(409, 'لديك طلب قائم بالفعل على هذه الفرصة');
     }
     throw error;
@@ -269,7 +303,7 @@ export async function withdrawApplication(
   if (wasAccepted) {
     await releaseSlot(opportunity._id, application.category);
     if (opportunity.approvalMode === 'auto' && now.getTime() < opportunity.startAt.getTime()) {
-      await promoteNextWaitlisted(opportunity._id, application.category);
+      await promoteNextWaitlisted(opportunity, application.category);
     }
   }
 
@@ -316,17 +350,26 @@ export async function updateApplicationStatus(
     }
   }
 
-  const updated = await Application.findOneAndUpdate(
-    { _id: application._id, status: application.status },
-    {
-      $set: {
-        status: nextStatus,
-        decidedBy: new mongoose.Types.ObjectId(user.id),
-        decidedAt: new Date(),
+  let updated: ApplicationLean | null;
+  try {
+    updated = await Application.findOneAndUpdate(
+      { _id: application._id, status: application.status },
+      {
+        $set: {
+          status: nextStatus,
+          decidedBy: new mongoose.Types.ObjectId(user.id),
+          decidedAt: new Date(),
+        },
       },
-    },
-    { returnDocument: 'after', runValidators: true }
-  ).lean<ApplicationLean>();
+      { returnDocument: 'after', runValidators: true }
+    ).lean<ApplicationLean>();
+  } catch (error) {
+    // M1: a thrown update after a successful claim releases the claim too.
+    if (willBeAccepted) {
+      await releaseSlot(opportunity._id, application.category);
+    }
+    throw error;
+  }
 
   if (!updated) {
     if (willBeAccepted) {
@@ -337,6 +380,20 @@ export async function updateApplicationStatus(
 
   if (wasAccepted && !willBeAccepted) {
     await releaseSlot(opportunity._id, application.category);
+    // M2: a staff rejection of an accepted applicant frees the seat exactly
+    // like a withdrawal does, so the next waitlisted applicant is promoted
+    // under the same conditions the withdraw path uses (auto-approval mode,
+    // before the opportunity starts). Moving an accepted applicant to the
+    // waitlist instead is a deliberate staff ordering decision and does not
+    // auto-promote (the demoted applicant could otherwise bounce straight
+    // back into the seat).
+    if (
+      nextStatus === 'rejected' &&
+      opportunity.approvalMode === 'auto' &&
+      new Date().getTime() < opportunity.startAt.getTime()
+    ) {
+      await promoteNextWaitlisted(opportunity, application.category);
+    }
   }
 
   return updated;
@@ -350,7 +407,10 @@ export async function listStudentApplications(user: PublicUser): Promise<Student
     user: new mongoose.Types.ObjectId(user.id),
   })
     .sort({ appliedAt: -1, createdAt: -1 })
-    .populate('opportunity')
+    // m4: never load the customCover bytes (~1 MB data URL each) into this
+    // list at all — applyCoverPathsToListDtos below swaps in the cover
+    // route path for the rows that have one, exactly as before.
+    .populate({ path: 'opportunity', select: '-customCover' })
     .lean<ApplicationWithOpportunityLean[]>();
 
   const dtos = applications.map((application) => ({

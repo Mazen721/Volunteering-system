@@ -219,9 +219,16 @@ export async function applyCoverPathsToListDtos(dtos: OpportunityDTO[]): Promise
     .lean<{ _id: mongoose.Types.ObjectId }[]>();
   const coverIds = new Set(withCover.map((row) => row._id.toString()));
   for (const dto of dtos) {
-    dto.customCover = coverIds.has(dto._id.toString())
-      ? `/opportunities/${dto._id.toString()}/cover`
-      : '';
+    // m2: the public cover route only serves publicly visible
+    // opportunities, so list DTOs for drafts/cancelled rows never point
+    // at it — they fall back to the preset cover on the client, while
+    // staff keep the real photo on the authenticated detail/edit views
+    // (whose payloads carry the data URL inline).
+    const publiclyVisible = dto.status === 'published' || dto.status === 'completed';
+    dto.customCover =
+      publiclyVisible && coverIds.has(dto._id.toString())
+        ? `/opportunities/${dto._id.toString()}/cover`
+        : '';
   }
 }
 
@@ -307,20 +314,21 @@ export async function listOpportunities(
     return { opportunities: decorated, total, page, pages: Math.ceil(total / limit) || 1 };
   }
 
-  const opportunities = await Opportunity.find(filter)
-    .select('-customCover')
-    .sort({ startAt: 1, createdAt: 1 })
-    .lean<OpportunityLean[]>();
-
-  const applications = await Application.find({
-    user: new mongoose.Types.ObjectId(user.id),
-    opportunity: { $in: opportunities.map((opportunity) => opportunity._id) },
-  }).lean<ApplicationLean[]>();
-  const applicationsByOpportunity = new Map(
-    applications.map((application) => [application.opportunity.toString(), application])
-  );
-
   if (query.sort === 'recommended') {
+    // Ranking is a global ordering over the whole candidate set, so this
+    // path materializes the candidates by design; the applications lookup
+    // is part of the ranking context.
+    const opportunities = await Opportunity.find(filter)
+      .select('-customCover')
+      .sort({ startAt: 1, createdAt: 1 })
+      .lean<OpportunityLean[]>();
+    const applications = await Application.find({
+      user: new mongoose.Types.ObjectId(user.id),
+      opportunity: { $in: opportunities.map((opportunity) => opportunity._id) },
+    }).lean<ApplicationLean[]>();
+    const applicationsByOpportunity = new Map(
+      applications.map((application) => [application.opportunity.toString(), application])
+    );
     const ranked = await buildRecommendedOpportunities(
       opportunities,
       applicationsByOpportunity,
@@ -331,12 +339,30 @@ export async function listOpportunities(
     return { opportunities: pageRows, total, page, pages };
   }
 
-  const { pageRows, total, pages } = paginate(opportunities);
+  // m3: the default student listing paginates in the query (count +
+  // skip/limit, applications fetched for the page only) instead of
+  // materializing every visible opportunity and slicing in memory.
+  const [total, pageRows] = await Promise.all([
+    Opportunity.countDocuments(filter),
+    Opportunity.find(filter)
+      .select('-customCover')
+      .sort({ startAt: 1, createdAt: 1 })
+      .skip((page - 1) * limit)
+      .limit(limit)
+      .lean<OpportunityLean[]>(),
+  ]);
+  const applications = await Application.find({
+    user: new mongoose.Types.ObjectId(user.id),
+    opportunity: { $in: pageRows.map((opportunity) => opportunity._id) },
+  }).lean<ApplicationLean[]>();
+  const applicationsByOpportunity = new Map(
+    applications.map((application) => [application.opportunity.toString(), application])
+  );
   const decorated = pageRows.map((opportunity) =>
     decorateOpportunity(opportunity, applicationsByOpportunity.get(opportunity._id.toString()))
   );
   await applyCoverPathsToListDtos(decorated);
-  return { opportunities: decorated, total, page, pages };
+  return { opportunities: decorated, total, page, pages: Math.ceil(total / limit) || 1 };
 }
 
 export interface OpportunityCoverImage {
@@ -350,7 +376,10 @@ export interface OpportunityCoverImage {
  * The image is a display asset the organizer uploaded to be shown on the
  * board — the same exposure as the public CDN photo URLs the sister
  * projects use — addressed by an unguessable ObjectId. Returns null when
- * the opportunity does not exist or has no usable custom cover.
+ * the opportunity does not exist or has no usable custom cover. m2: only
+ * publicly visible opportunities (published/completed) are served —
+ * a draft's or cancelled opportunity's uploaded photo is not public
+ * content, so the unauthenticated route 404s it like a missing cover.
  */
 export async function getOpportunityCoverImage(
   id: string
@@ -358,7 +387,10 @@ export async function getOpportunityCoverImage(
   if (!mongoose.isValidObjectId(id)) {
     return null;
   }
-  const opportunity = await Opportunity.findById(id)
+  const opportunity = await Opportunity.findOne({
+    _id: id,
+    status: { $in: ['published', 'completed'] },
+  })
     .select('customCover')
     .lean<{ customCover?: string | null }>();
   const dataUrl = opportunity?.customCover;

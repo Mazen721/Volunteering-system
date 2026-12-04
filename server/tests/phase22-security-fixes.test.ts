@@ -350,7 +350,8 @@ describe('Phase 22 security fixes (S-2/S-3, W-2..W-7, W-1, login rekey)', () => 
       const res = await apiJson<{ token: string }>(
         apiServer.baseUrl,
         `/api/opportunities/${opportunityId}/checkin-token`,
-        admin.auth
+        admin.auth,
+        { method: 'POST' }
       );
       assert.equal(res.status, 200);
       return res.body.token;
