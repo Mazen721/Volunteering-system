@@ -47,6 +47,10 @@ export interface AuthUser {
   hasPhoto: boolean;
   photoVersion: number;
   photoRemovedNoticeAt: string | null;
+  /** Absence discipline (server always sends these; optional for older fixtures). */
+  absenceCount?: number;
+  activitiesSuspended?: boolean;
+  suspensionsCount?: number;
 }
 
 export type AuthStatus = 'checking' | 'authenticated' | 'unauthenticated' | 'network_error';
@@ -287,6 +291,10 @@ export interface Volunteer extends VolunteerBase {
   avatarThumbSrc?: string | null;
   hasPhoto?: boolean;
   photoVersion?: number;
+  /** Absence discipline state of the linked student account. */
+  absenceCount?: number;
+  activitiesSuspended?: boolean;
+  suspensionsCount?: number;
 }
 
 export interface VolunteerInput {
@@ -336,6 +344,8 @@ export interface VolunteerListResponse {
   page: number;
   pages: number;
   certificateHours: number;
+  /** Student accounts currently activities-suspended within the caller's scope. */
+  suspendedCount?: number;
 }
 
 export interface VolunteerProfileResponse {
@@ -490,6 +500,8 @@ export interface VolunteerFilters {
   faculty: Faculty | '';
   eligibility: 'eligible' | 'in_progress' | '';
   activityStatus: ActivityStatus | '';
+  /** '1' restricts the list to activities-suspended volunteers. */
+  suspended: '1' | '';
 }
 
 export interface VolunteerFormState {

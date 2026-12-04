@@ -26,6 +26,7 @@ export function VolunteersPage() {
   const { user } = useAuth();
   const { showToast } = useToast();
   const isDean = user?.role === 'dean';
+  const isAdmin = user?.role === 'admin';
   const {
     filters,
     page,
@@ -33,6 +34,7 @@ export function VolunteersPage() {
     volunteers,
     total,
     pages,
+    suspendedCount,
     loading,
     error,
     hasActiveFilters,
@@ -48,6 +50,19 @@ export function VolunteersPage() {
   const [volunteerToDelete, setVolunteerToDelete] = useState<Volunteer | null>(null);
   const [resetTarget, setResetTarget] = useState<ResetPasswordTarget | null>(null);
   const [deleting, setDeleting] = useState(false);
+
+  async function handleLiftSuspension(volunteer: Volunteer) {
+    if (!volunteer.linkedUserId) return;
+    try {
+      await apiClient.post(
+        `/users/${encodeURIComponent(volunteer.linkedUserId)}/lift-activities-suspension`
+      );
+      showToast({ type: 'success', message: AR.volunteers.liftSuspensionSuccess });
+      reload();
+    } catch (err) {
+      showToast({ type: 'error', message: extractApiErrorMessage(err) });
+    }
+  }
 
   async function handleConfirmDelete() {
     if (!volunteerToDelete) return;
@@ -82,13 +97,13 @@ export function VolunteersPage() {
                   : AR.volunteers.pageSubtitle}
               </p>
             </div>
-
           </div>
 
           <VolunteersToolbar
             filters={filters}
             hasActiveFilters={hasActiveFilters}
             hideFacultyFilter={isDean}
+            suspendedCount={suspendedCount}
             onFilterChange={updateFilter}
             onReset={resetFilters}
           />
@@ -128,6 +143,8 @@ export function VolunteersPage() {
                   });
                 }
               }}
+              canLiftSuspension={isAdmin}
+              onLiftSuspension={handleLiftSuspension}
               onPhotoModerated={reload}
             />
           )}

@@ -26,6 +26,8 @@ export interface VolunteerListQuery {
   faculty?: string;
   eligibility?: string;
   activityStatus?: string;
+  /** '1' restricts the list to volunteers whose account is activities-suspended. */
+  suspended?: string;
   page?: string | number;
   limit?: string | number;
 }
@@ -39,6 +41,10 @@ export interface VolunteerWithLabel extends VolunteerStatsRow {
   avatarThumbSrc?: string | null;
   hasPhoto?: boolean;
   photoVersion?: number;
+  /** Absence discipline, read from the linked student account (0/false without one). */
+  absenceCount?: number;
+  activitiesSuspended?: boolean;
+  suspensionsCount?: number;
 }
 
 export interface VolunteerListResult {
@@ -47,6 +53,8 @@ export interface VolunteerListResult {
   page: number;
   pages: number;
   certificateHours: number;
+  /** How many student accounts in scope are currently activities-suspended. */
+  suspendedCount: number;
 }
 
 export interface VolunteerProfileResult {
@@ -85,12 +93,15 @@ export interface LinkedStudentAccount {
   userId: string;
   hasPhoto: boolean;
   photoVersion: number;
+  absenceCount: number;
+  activitiesSuspended: boolean;
+  suspensionsCount: number;
 }
 
 /**
  * Resolves each volunteer's linked student account in ONE batched query,
- * including the photo presence flag + version (003, data-model §4.2) —
- * the photo bytes are never projected here.
+ * including the photo presence flag + version (003, data-model §4.2) and
+ * the absence-discipline state — the photo bytes are never projected here.
  */
 async function fetchLinkedStudentAccounts(
   volunteerIds: Types.ObjectId[]
@@ -99,13 +110,16 @@ async function fetchLinkedStudentAccounts(
     return new Map();
   }
   const users = await User.find({ volunteer: { $in: volunteerIds }, role: 'student' })
-    .select('_id volunteer hasPhoto photoVersion')
+    .select('_id volunteer hasPhoto photoVersion absenceCount activitiesSuspended suspensionsCount')
     .lean<
       {
         _id: Types.ObjectId;
         volunteer: Types.ObjectId | null;
         hasPhoto: boolean;
         photoVersion: number;
+        absenceCount?: number;
+        activitiesSuspended?: boolean;
+        suspensionsCount?: number;
       }[]
     >();
 
@@ -116,10 +130,25 @@ async function fetchLinkedStudentAccounts(
         userId: user._id.toString(),
         hasPhoto: user.hasPhoto ?? false,
         photoVersion: user.photoVersion ?? 0,
+        absenceCount: user.absenceCount ?? 0,
+        activitiesSuspended: user.activitiesSuspended ?? false,
+        suspensionsCount: user.suspensionsCount ?? 0,
       });
     }
   }
   return userByVolunteerId;
+}
+
+function linkedAbsenceFields(linked: LinkedStudentAccount | undefined): {
+  absenceCount: number;
+  activitiesSuspended: boolean;
+  suspensionsCount: number;
+} {
+  return {
+    absenceCount: linked?.absenceCount ?? 0,
+    activitiesSuspended: linked?.activitiesSuspended ?? false,
+    suspensionsCount: linked?.suspensionsCount ?? 0,
+  };
 }
 
 function linkedPhotoFields(linked: LinkedStudentAccount | undefined): {
@@ -132,10 +161,8 @@ function linkedPhotoFields(linked: LinkedStudentAccount | undefined): {
   const hasPhoto = linked?.hasPhoto ?? false;
   const photoVersion = linked?.photoVersion ?? 0;
   return {
-    photoUrl:
-      linked && hasPhoto ? `/api/users/${linked.userId}/photo?v=${photoVersion}` : null,
-    avatarSrc:
-      linked && hasPhoto ? signedUserPhotoPath(linked.userId, photoVersion) : null,
+    photoUrl: linked && hasPhoto ? `/api/users/${linked.userId}/photo?v=${photoVersion}` : null,
+    avatarSrc: linked && hasPhoto ? signedUserPhotoPath(linked.userId, photoVersion) : null,
     avatarThumbSrc:
       linked && hasPhoto ? signedUserPhotoPath(linked.userId, photoVersion, true) : null,
     hasPhoto,
@@ -185,6 +212,32 @@ export async function listVolunteers(
   } else if (query.eligibility === 'in_progress') {
     rows = rows.filter((row) => !row.eligible);
   }
+
+  // Absence-discipline filter + chip count. Suspension lives on the linked
+  // student account, so the suspended set is resolved from User and
+  // intersected with the (already faculty-scoped) rows.
+  const suspendedScope: Record<string, unknown> = {
+    role: 'student',
+    activitiesSuspended: true,
+  };
+  if (scope.faculty) {
+    suspendedScope.faculty = scope.faculty;
+  }
+  const [suspendedCount, suspendedUsers] = await Promise.all([
+    User.countDocuments(suspendedScope),
+    query.suspended === '1' || query.suspended === 'true'
+      ? User.find(suspendedScope).select('volunteer').lean<{ volunteer: Types.ObjectId | null }[]>()
+      : Promise.resolve(null),
+  ]);
+  if (suspendedUsers) {
+    const suspendedVolunteerIds = new Set(
+      suspendedUsers
+        .map((entry) => entry.volunteer?.toString())
+        .filter((id): id is string => Boolean(id))
+    );
+    rows = rows.filter((row) => suspendedVolunteerIds.has(row._id.toString()));
+  }
+
   rows.sort(
     (left, right) =>
       right.approvedHours - left.approvedHours || left.volunteerId.localeCompare(right.volunteerId)
@@ -199,6 +252,7 @@ export async function listVolunteers(
       ...volunteer,
       linkedUserId: linked?.userId ?? null,
       ...linkedPhotoFields(linked),
+      ...linkedAbsenceFields(linked),
     };
   });
 
@@ -208,6 +262,7 @@ export async function listVolunteers(
     page,
     pages: Math.ceil(total / limit) || 1,
     certificateHours,
+    suspendedCount,
   };
 }
 
@@ -237,6 +292,7 @@ export async function getVolunteerProfile(
       categoryLabel: CATEGORY_LABELS[aggregated.category],
       linkedUserId: linked?.userId ?? null,
       ...linkedPhotoFields(linked),
+      ...linkedAbsenceFields(linked),
     },
     activities,
     certificateHours,

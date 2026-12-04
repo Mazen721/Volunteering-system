@@ -42,6 +42,18 @@ export interface UserDoc {
   photoRemovedNoticeAt: Date | null;
   /** Session revocation counter (audit B2): bumped on password change/reset and on disable. */
   tokenVersion: number;
+  /**
+   * Absence discipline: absences recorded at opportunity completion. The
+   * counter is cumulative for the life of the account and is NEVER reset —
+   * lifting a suspension clears only the flag, so the very next recorded
+   * absence re-suspends immediately.
+   */
+  absenceCount: number;
+  /** True while the account is barred from applying to activities. */
+  activitiesSuspended: boolean;
+  activitiesSuspendedAt: Date | null;
+  /** How many times this account has EVER been suspended (never reset). */
+  suspensionsCount: number;
 }
 
 export interface UserLean extends UserDoc {
@@ -198,6 +210,24 @@ const userSchema = new mongoose.Schema<UserDoc>(
     tokenVersion: {
       type: Number,
       default: 0,
+    },
+    absenceCount: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
+    activitiesSuspended: {
+      type: Boolean,
+      default: false,
+    },
+    activitiesSuspendedAt: {
+      type: Date,
+      default: null,
+    },
+    suspensionsCount: {
+      type: Number,
+      default: 0,
+      min: 0,
     },
   },
   { timestamps: true }

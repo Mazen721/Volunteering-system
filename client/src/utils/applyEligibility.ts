@@ -18,11 +18,18 @@ import type { Opportunity } from '../types';
  * that path with the waitlist notice instead.
  */
 export type ApplyBlockReason =
-  'started' | 'deadlinePassed' | 'ended' | 'facultyRestricted' | 'noCategoryQuota';
+  | 'activitiesSuspended'
+  | 'started'
+  | 'deadlinePassed'
+  | 'ended'
+  | 'facultyRestricted'
+  | 'noCategoryQuota';
 
 export interface ApplyViewer {
   category: VolunteerCategory | null;
   faculty: Faculty | null;
+  /** Absence discipline: a suspended account is blocked from every application. */
+  activitiesSuspended?: boolean;
 }
 
 type EligibilitySlice = Pick<Opportunity, 'status' | 'phase' | 'faculty' | 'slots'>;
@@ -33,6 +40,9 @@ export function getApplyBlockReason(
 ): ApplyBlockReason | null {
   if (opportunity.status !== 'published') {
     return null;
+  }
+  if (viewer.activitiesSuspended) {
+    return 'activitiesSuspended';
   }
   if (opportunity.faculty && viewer.faculty && opportunity.faculty !== viewer.faculty) {
     return 'facultyRestricted';

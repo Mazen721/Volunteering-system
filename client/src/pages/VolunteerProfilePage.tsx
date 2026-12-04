@@ -4,9 +4,11 @@ import {
   AlertTriangle,
   ArrowRight,
   Award,
+  Ban,
   ClipboardPlus,
   KeyRound,
   Lock,
+  LockOpen,
   RefreshCw,
   Trophy,
   UserPen,
@@ -17,6 +19,8 @@ import { ConfirmDialog } from '../components/ConfirmDialog';
 import { Navbar } from '../components/Navbar';
 import { ModerateRemovePhotoButton } from '../components/profile/ModerateRemovePhoto';
 import { CategoryBadge, EligibilityBadge } from '../components/badges/StatusBadge';
+import { suspensionsCountLabel } from '../components/volunteers/VolunteersTable';
+import { useAuth } from '../context/authContext';
 import { ActivityModal } from '../components/modals/ActivityModal';
 import type { ResetPasswordTarget } from '../components/modals/ResetPasswordModal';
 import { ResetPasswordModal } from '../components/modals/ResetPasswordModal';
@@ -50,7 +54,23 @@ interface ActivityModalState {
 export function VolunteerProfilePage() {
   const { volunteerId } = useParams<{ volunteerId: string }>();
   const { showToast } = useToast();
+  const { user } = useAuth();
+  const isAdmin = user?.role === 'admin';
   const { profile, loading, error, reload: reloadProfile } = useVolunteerProfile(volunteerId);
+  const [liftingSuspension, setLiftingSuspension] = useState(false);
+
+  async function handleLiftSuspension(linkedUserId: string) {
+    setLiftingSuspension(true);
+    try {
+      await apiClient.post(`/users/${encodeURIComponent(linkedUserId)}/lift-activities-suspension`);
+      showToast({ type: 'success', message: AR.volunteers.liftSuspensionSuccess });
+      await reloadProfile();
+    } catch (err) {
+      showToast({ type: 'error', message: extractApiErrorMessage(err) });
+    } finally {
+      setLiftingSuspension(false);
+    }
+  }
 
   const [statusFilter, setStatusFilter] = useState<ActivityStatus | ''>('');
   const [updatingId, setUpdatingId] = useState('');
@@ -156,6 +176,19 @@ export function VolunteerProfilePage() {
                       eligible={volunteer.eligible}
                       remainingHours={volunteer.remainingHours}
                     />
+                    {volunteer.activitiesSuspended && (
+                      <>
+                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-rose-50 text-rose-700 border border-rose-200">
+                          <Ban className="w-3.5 h-3.5" />
+                          {AR.volunteers.suspendedBadge}
+                        </span>
+                        {(volunteer.suspensionsCount ?? 0) > 0 && (
+                          <span className="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-bold bg-slate-100 text-slate-600 border border-slate-200">
+                            {suspensionsCountLabel(volunteer.suspensionsCount ?? 0)}
+                          </span>
+                        )}
+                      </>
+                    )}
                   </div>
                   <p className="text-xs text-slate-500 font-semibold">
                     {AR.profile.idPrefix}{' '}
@@ -197,6 +230,18 @@ export function VolunteerProfilePage() {
                     >
                       <KeyRound className="w-4 h-4" />
                       <span>{AR.volunteers.resetPassword}</span>
+                    </button>
+                  )}
+
+                  {volunteer.activitiesSuspended && volunteer.linkedUserId && isAdmin && (
+                    <button
+                      type="button"
+                      disabled={liftingSuspension}
+                      onClick={() => void handleLiftSuspension(volunteer.linkedUserId!)}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-600 border border-emerald-200 text-emerald-700 hover:text-white text-xs font-bold transition cursor-pointer disabled:opacity-60"
+                    >
+                      <LockOpen className="w-4 h-4" />
+                      <span>{AR.volunteers.liftSuspensionBtn}</span>
                     </button>
                   )}
 

@@ -8,6 +8,7 @@ const INITIAL_FILTERS: VolunteerFilters = {
   faculty: '',
   eligibility: '',
   activityStatus: '',
+  suspended: '',
 };
 
 function buildQueryParams(
@@ -28,6 +29,7 @@ interface VolunteersPageResult {
   volunteers: Volunteer[];
   total: number;
   pages: number;
+  suspendedCount: number;
 }
 
 async function fetchVolunteersPage(
@@ -41,6 +43,7 @@ async function fetchVolunteersPage(
     volunteers: response.data.volunteers,
     total: response.data.total,
     pages: response.data.pages,
+    suspendedCount: response.data.suspendedCount ?? 0,
   };
 }
 
@@ -52,7 +55,7 @@ export function useVolunteersList() {
   const [filters, setFilters] = useState<VolunteerFilters>(INITIAL_FILTERS);
   const [page, setPage] = useState(1);
   const [volunteers, setVolunteers] = useState<Volunteer[]>([]);
-  const [meta, setMeta] = useState({ total: 0, pages: 1 });
+  const [meta, setMeta] = useState({ total: 0, pages: 1, suspendedCount: 0 });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -65,7 +68,11 @@ export function useVolunteersList() {
       .then((result) => {
         if (requestId !== requestRef.current) return;
         setVolunteers(result.volunteers);
-        setMeta({ total: result.total, pages: result.pages });
+        setMeta({
+          total: result.total,
+          pages: result.pages,
+          suspendedCount: result.suspendedCount,
+        });
         setError('');
       })
       .catch((err: unknown) => {
@@ -112,7 +119,7 @@ export function useVolunteersList() {
       const result = await fetchVolunteersPage(filters, page);
       if (requestId !== requestRef.current) return;
       setVolunteers(result.volunteers);
-      setMeta({ total: result.total, pages: result.pages });
+      setMeta({ total: result.total, pages: result.pages, suspendedCount: result.suspendedCount });
     } catch (err) {
       if (requestId === requestRef.current) {
         setError(extractApiErrorMessage(err));
@@ -133,6 +140,7 @@ export function useVolunteersList() {
     volunteers,
     total: meta.total,
     pages: meta.pages,
+    suspendedCount: meta.suspendedCount,
     loading,
     error,
     hasActiveFilters,

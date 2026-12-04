@@ -143,7 +143,11 @@ export function OpportunityDetailsPage() {
   // generic «غير متاح حالياً». A full category is NOT a block: the waitlist
   // path stays open, exactly as the server accepts it.
   const blockReason = opportunity
-    ? getApplyBlockReason(opportunity, { category: myCategory, faculty: user?.faculty ?? null })
+    ? getApplyBlockReason(opportunity, {
+        category: myCategory,
+        faculty: user?.faculty ?? null,
+        activitiesSuspended: user?.activitiesSuspended ?? false,
+      })
     : null;
   const blockReasonText = !opportunity
     ? null

@@ -2,6 +2,9 @@ import mongoose from 'mongoose';
 
 export type NotificationType =
   | 'absence_warning'
+  | 'absence_recorded'
+  | 'activities_suspended'
+  | 'activities_reactivated'
   | 'profile_photo_removed'
   | 'partnership_request'
   | 'waitlist_promoted';
@@ -36,6 +39,9 @@ const notificationSchema = new mongoose.Schema<NotificationDoc>(
       enum: {
         values: [
           'absence_warning',
+          'absence_recorded',
+          'activities_suspended',
+          'activities_reactivated',
           'profile_photo_removed',
           'partnership_request',
           'waitlist_promoted',

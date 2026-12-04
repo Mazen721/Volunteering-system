@@ -14,10 +14,8 @@ import {
   writeProfilePhotoAuditRecord,
 } from '../services/profilePhoto.service.js';
 import type { UserPhotoImage } from '../services/profilePhoto.service.js';
-import {
-  createPhotoAccessGuard,
-  photoGrantVersionError,
-} from '../middleware/photoAccess.js';
+import { createPhotoAccessGuard, photoGrantVersionError } from '../middleware/photoAccess.js';
+import { liftActivitiesSuspension } from '../services/absence.service.js';
 import type { UserListQuery } from '../services/user.service.js';
 import { createDeanAccount, listUsers, updateUserAccount } from '../services/user.service.js';
 import { AppError } from '../utils/errors.js';
@@ -254,6 +252,14 @@ export function createUsersRouter(options: UsersRouterOptions = {}): express.Rou
       res.json({ message: 'تمت إزالة الصورة الشخصية' });
     })
   );
+
+  // Absence-discipline lift (admin ONLY — deans may see the suspension
+  // status on volunteer surfaces but can never lift it). Clears only the
+  // suspension flag; the absence/suspension counters are never reset.
+  router.post('/:id/lift-activities-suspension', requireRole('admin'), async (req, res) => {
+    const payload = await liftActivitiesSuspension(getRouteId(req));
+    res.json(payload);
+  });
 
   router.patch(
     '/:id',

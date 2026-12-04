@@ -1,7 +1,8 @@
-import { RotateCcw, Search } from 'lucide-react';
+import { Ban, RotateCcw, Search } from 'lucide-react';
 import { AR } from '../../constants/ar';
 import { ACTIVITY_STATUSES, CATEGORIES, FACULTIES } from '../../constants/enums';
 import type { VolunteerFilters } from '../../types';
+import { formatNumber } from '../../utils/format';
 
 interface FilterOption<T extends string> {
   value: T;
@@ -47,10 +48,9 @@ interface VolunteersToolbarProps {
   filters: VolunteerFilters;
   hasActiveFilters: boolean;
   hideFacultyFilter?: boolean;
-  onFilterChange: <K extends keyof VolunteerFilters>(
-    field: K,
-    value: VolunteerFilters[K]
-  ) => void;
+  /** Student accounts currently activities-suspended in scope (chip count). */
+  suspendedCount?: number;
+  onFilterChange: <K extends keyof VolunteerFilters>(field: K, value: VolunteerFilters[K]) => void;
   onReset: () => void;
 }
 
@@ -61,9 +61,11 @@ export function VolunteersToolbar({
   filters,
   hasActiveFilters,
   hideFacultyFilter = false,
+  suspendedCount = 0,
   onFilterChange,
   onReset,
 }: VolunteersToolbarProps) {
+  const suspendedActive = filters.suspended === '1';
   const categoryOptions: FilterOption<(typeof CATEGORIES)[number]>[] = CATEGORIES.map((key) => ({
     value: key,
     label: AR.categories[key],
@@ -137,8 +139,29 @@ export function VolunteersToolbar({
         />
       </div>
 
-      {hasActiveFilters && (
-        <div className="flex justify-end">
+      <div className="flex items-center justify-between gap-3">
+        <button
+          type="button"
+          aria-pressed={suspendedActive}
+          onClick={() => onFilterChange('suspended', suspendedActive ? '' : '1')}
+          className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer border ${
+            suspendedActive
+              ? 'bg-rose-600 text-white border-rose-600 hover:bg-rose-700'
+              : 'bg-rose-50 text-rose-700 border-rose-200 hover:bg-rose-100'
+          }`}
+        >
+          <Ban className="w-3.5 h-3.5" />
+          <span>{AR.volunteers.suspendedFilter}</span>
+          <span
+            className={`inline-flex items-center justify-center min-w-5 h-5 px-1 rounded-full text-[10px] font-black ${
+              suspendedActive ? 'bg-white/25 text-white' : 'bg-rose-600 text-white'
+            }`}
+          >
+            {formatNumber(suspendedCount)}
+          </span>
+        </button>
+
+        {hasActiveFilters && (
           <button
             type="button"
             onClick={onReset}
@@ -147,8 +170,8 @@ export function VolunteersToolbar({
             <RotateCcw className="w-3.5 h-3.5" />
             <span>{AR.common.resetFilters}</span>
           </button>
-        </div>
-      )}
+        )}
+      </div>
     </div>
   );
 }

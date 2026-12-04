@@ -155,7 +155,8 @@ export const AR = {
     },
     // Admin review pages.
     listTitle: 'طلبات الشراكة',
-    listSubtitle: 'طلبات الجهات والمبادرات الخارجية اللي عايزة الجامعة تتبنّى نشاطها التطوعي أو تشارك فيه',
+    listSubtitle:
+      'طلبات الجهات والمبادرات الخارجية اللي عايزة الجامعة تتبنّى نشاطها التطوعي أو تشارك فيه',
     receivedAt: 'ورد في {date}',
     statusLabels: {
       new: 'جديد',
@@ -205,7 +206,8 @@ export const AR = {
     removeConfirmAction: 'إزالة',
     cancel: 'إلغاء',
     cropTitle: 'قصّ الصورة',
-    cropHint: 'اسحب الصورة لتحريكها واستخدم شريط التكبير أو عجلة الفأرة أو إصبعيك لضبط ما يظهر داخل الدائرة',
+    cropHint:
+      'اسحب الصورة لتحريكها واستخدم شريط التكبير أو عجلة الفأرة أو إصبعيك لضبط ما يظهر داخل الدائرة',
     zoomLabel: 'التكبير',
     savePhoto: 'حفظ الصورة',
     discardTitle: 'تجاهل التعديلات؟',
@@ -731,6 +733,13 @@ export const AR = {
     deleteSuccess: 'تم حذف المتطوع بنجاح',
     resetPassword: 'كلمة مرور مؤقتة',
     facultyScopedSubtitle: 'عرض وإدارة متطوعي وأنشطة كليتك فقط',
+    suspendedBadge: 'موقوف من الأنشطة',
+    suspendedOnce: 'أُوقف مرة واحدة',
+    suspendedTwice: 'أُوقف مرتين',
+    suspendedTimes: 'أُوقف {count} مرات',
+    liftSuspensionBtn: 'فك الإيقاف',
+    liftSuspensionSuccess: 'تم فك إيقاف المتطوع من الأنشطة بنجاح',
+    suspendedFilter: 'الموقوفون من الأنشطة',
   },
   volunteerModal: {
     createTitle: 'إضافة متطوع جديد',
@@ -1408,6 +1417,8 @@ export const AR = {
         ended: 'انتهت هذه الفرصة، ولم يعد التسجيل متاحاً عليها',
         facultyRestricted: 'هذه الفرصة مخصّصة لطلاب {faculty} فقط',
         noCategoryQuota: 'لا توجد مقاعد مخصّصة لفئتك في هذه الفرصة',
+        activitiesSuspended:
+          'حسابك موقوف من التقديم على الأنشطة بسبب تكرار الغياب — برجاء مراجعة إدارة الأنشطة',
       },
       rejectedNotice: 'تم رفض طلبك السابق على هذه الفرصة ولا يمكن إعادة التقديم عليها.',
       applyLocked: 'المشاركة متاحة بعد اعتماد حسابك من إدارة النظام أو عميد كليتك',
@@ -1482,6 +1493,11 @@ export const AR = {
       volunteerIdLabel: 'الرقم التعريفي',
       emailLabel: 'البريد الإلكتروني',
       fullNameLabel: 'الاسم الكامل',
+      absenceTitle: 'الغياب والانضباط',
+      absenceCountLabel: 'مرات الغياب المسجلة',
+      absenceCountOf: 'من 3',
+      absenceSuspendedNotice:
+        'حسابك موقوف من التقديم على الأنشطة التطوعية بسبب تكرار الغياب (3 مرات). برجاء مراجعة إدارة الأنشطة لإعادة التفعيل.',
     },
   },
   certificate: {

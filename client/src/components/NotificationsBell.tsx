@@ -10,9 +10,12 @@ import { formatNumber } from '../utils/format';
 import { NotificationsPanel } from './NotificationsPanel';
 
 /**
- * In-app notifications bell (students): shows the unread count and a panel
+ * In-app notifications bell (ALL roles): shows the unread count and a panel
  * with the latest notifications. Opening the panel marks everything read.
- * This is the delivery surface for manager warnings such as absence alerts.
+ * This is the delivery surface for absence-discipline alerts to students
+ * and for staff notifications such as new partnership requests to admins —
+ * the notifications API already scopes every caller to his own inbox, so
+ * the same bell serves students, deans and admins unchanged.
  * Load failures are surfaced honestly (an error state in the panel and no
  * badge) instead of being swallowed — an empty-looking bell must never
  * claim "no notifications" when the fetch actually failed.
@@ -32,10 +35,10 @@ export function NotificationsBell() {
   const closePanel = useCallback(() => setOpen(false), []);
   useOutsideDismiss(rootRef, open, closePanel);
 
-  const isStudent = user?.role === 'student';
+  const hasUser = Boolean(user);
 
   const refresh = useCallback(() => {
-    if (!isStudent) {
+    if (!hasUser) {
       return;
     }
     apiClient
@@ -49,13 +52,13 @@ export function NotificationsBell() {
         console.error('Failed to load notifications:', error);
         setLoadFailed(true);
       });
-  }, [isStudent]);
+  }, [hasUser]);
 
   useEffect(() => {
     refresh();
   }, [refresh, location.pathname]);
 
-  if (!isStudent) {
+  if (!hasUser) {
     return null;
   }
 

@@ -5,11 +5,7 @@ import type { RegistrationSnapshot, UserLean } from '../models/User.js';
 import { User } from '../models/User.js';
 import { AppError } from '../utils/errors.js';
 import { signedUserPhotoPath } from '../utils/photoToken.js';
-import type {
-  DemoLoginInput,
-  LoginInput,
-  UpdateProfileInput,
-} from '../validators/auth.schema.js';
+import type { DemoLoginInput, LoginInput, UpdateProfileInput } from '../validators/auth.schema.js';
 
 export interface PublicUser {
   id: string;
@@ -34,6 +30,12 @@ export interface PublicUser {
   hasPhoto: boolean;
   photoVersion: number;
   photoRemovedNoticeAt: string | null;
+  /** Absence discipline: cumulative recorded absences (never reset). */
+  absenceCount: number;
+  /** True while the account is barred from applying to activities. */
+  activitiesSuspended: boolean;
+  /** How many times this account has ever been suspended (never reset). */
+  suspensionsCount: number;
 }
 
 export interface AdminCompatIdentity {
@@ -69,14 +71,15 @@ export function serializeUser(user: UserLean): PublicUser {
     lastLoginAt: user.lastLoginAt ? user.lastLoginAt.toISOString() : null,
     photoUrl: hasPhoto ? `/api/users/${user._id.toString()}/photo?v=${photoVersion}` : null,
     avatarSrc: hasPhoto ? signedUserPhotoPath(user._id.toString(), photoVersion) : null,
-    avatarThumbSrc: hasPhoto
-      ? signedUserPhotoPath(user._id.toString(), photoVersion, true)
-      : null,
+    avatarThumbSrc: hasPhoto ? signedUserPhotoPath(user._id.toString(), photoVersion, true) : null,
     hasPhoto,
     photoVersion,
     photoRemovedNoticeAt: user.photoRemovedNoticeAt
       ? user.photoRemovedNoticeAt.toISOString()
       : null,
+    absenceCount: user.absenceCount ?? 0,
+    activitiesSuspended: user.activitiesSuspended ?? false,
+    suspensionsCount: user.suspensionsCount ?? 0,
   };
 }
 
@@ -94,9 +97,13 @@ export function buildAdminCompat(user: PublicUser): AdminCompatIdentity | undefi
  * at the auth middleware even though its 7-day expiry has not elapsed.
  */
 export function signAuthToken(user: PublicUser, jwtSecret: string, tokenVersion = 0): string {
-  return jwt.sign({ sub: user.id, role: user.role, email: user.email, tv: tokenVersion }, jwtSecret, {
-    expiresIn: '7d',
-  });
+  return jwt.sign(
+    { sub: user.id, role: user.role, email: user.email, tv: tokenVersion },
+    jwtSecret,
+    {
+      expiresIn: '7d',
+    }
+  );
 }
 
 /**

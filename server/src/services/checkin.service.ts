@@ -8,6 +8,7 @@ import { Opportunity } from '../models/Opportunity.js';
 import type { OpportunityLean } from '../models/Opportunity.js';
 import { isCheckInWindowOpen } from '../utils/cairoTime.js';
 import { AppError, isDuplicateKeyError } from '../utils/errors.js';
+import { recordAbsence } from './absence.service.js';
 import type { PublicUser } from './auth.service.js';
 import type { ApplicantPhotoStamp } from './profilePhoto.service.js';
 import { attachApplicantPhotos } from './profilePhoto.service.js';
@@ -463,6 +464,15 @@ export async function completeOpportunity(
   const noShowApps = acceptedApplications.filter((app) => !app.attended);
 
   await creditCompletedEventApplications(opportunity, attendedApps, noShowApps);
+
+  // Absence discipline: completion is the moment an absence is recorded.
+  // Each no-show grows the volunteer's cumulative absence counter, warns
+  // him, and — at the threshold — suspends him and sweeps his remaining
+  // active applications. This block runs exactly once per opportunity:
+  // an already-completed opportunity returns early above.
+  for (const noShowApp of noShowApps) {
+    await recordAbsence(noShowApp.user, opportunity);
+  }
 
   const updatedOpportunity = await Opportunity.findByIdAndUpdate(
     opportunity._id,

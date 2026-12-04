@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { FormEvent } from 'react';
-import { KeyRound, RefreshCw, Save, UserRound } from 'lucide-react';
+import { Ban, KeyRound, RefreshCw, Save, UserRound } from 'lucide-react';
 import { extractApiErrorMessage } from '../api/client';
 import { Navbar } from '../components/Navbar';
 import { ProfilePhotoCard } from '../components/profile/ProfilePhotoCard';
@@ -9,6 +9,7 @@ import type { InterestKey } from '../constants/enums';
 import { INTEREST_KEYS } from '../constants/enums';
 import { useAuth } from '../context/authContext';
 import { useToast } from '../context/toastContext';
+import { formatNumber } from '../utils/format';
 
 interface PasswordFormState {
   currentPassword: string;
@@ -132,7 +133,9 @@ export function StudentProfilePage() {
             )}
             {(isStudent || role === 'dean') && (
               <div className="space-y-1">
-                <dt className="font-bold text-slate-500">{AR.studentPortal.profile.facultyLabel}</dt>
+                <dt className="font-bold text-slate-500">
+                  {AR.studentPortal.profile.facultyLabel}
+                </dt>
                 <dd className="font-semibold text-slate-700">
                   {user?.faculty ?? AR.studentPortal.board.allFaculties}
                 </dd>
@@ -152,64 +155,90 @@ export function StudentProfilePage() {
         </section>
 
         {isStudent && (
-        <section className="glass-card rounded-3xl p-5 sm:p-6 space-y-4">
-          <div className="space-y-1">
+          <section className="glass-card rounded-3xl p-5 sm:p-6 space-y-3">
             <h2 className="text-sm font-black text-slate-800">
-              {AR.studentPortal.profile.interestsTitle}
+              {AR.studentPortal.profile.absenceTitle}
             </h2>
-            <p className="text-[11px] text-slate-500">
-              {AR.studentPortal.profile.interestsHint}
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
-            {INTEREST_KEYS.map((key) => {
-              const checked = interests.includes(key);
-              return (
-                <label
-                  key={key}
-                  htmlFor={`interest-${key}`}
-                  className={`flex items-center gap-2 p-3 rounded-2xl border cursor-pointer transition text-xs font-bold ${
-                    checked
-                      ? 'bg-mnu-500/10 border-mnu-300 text-mnu-700'
-                      : 'bg-white/70 border-slate-200 text-slate-600 hover:border-mnu-200'
-                  }`}
-                >
-                  <input
-                    id={`interest-${key}`}
-                    type="checkbox"
-                    checked={checked}
-                    onChange={() => toggleInterest(key)}
-                    className="w-4 h-4 accent-mnu-500"
-                  />
-                  {INTEREST_LABELS[key]}
-                </label>
-              );
-            })}
-          </div>
-
-          {interestsError && (
-            <p role="alert" className="text-[11px] font-bold text-rose-600">
-              {interestsError}
-            </p>
-          )}
-
-          <button
-            type="button"
-            onClick={handleSaveInterests}
-            disabled={savingInterests}
-            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-mnu-500 hover:bg-mnu-600 disabled:opacity-60 text-white text-xs font-bold transition active:scale-95"
-          >
-            {savingInterests ? (
-              <RefreshCw className="w-4 h-4 animate-spin" />
-            ) : (
-              <Save className="w-4 h-4" />
+            <div className="space-y-1 text-xs">
+              <p className="font-bold text-slate-500">
+                {AR.studentPortal.profile.absenceCountLabel}
+              </p>
+              <p className="font-black text-slate-800">
+                {formatNumber(user?.absenceCount ?? 0)}{' '}
+                <span className="text-slate-500 font-bold">
+                  {AR.studentPortal.profile.absenceCountOf}
+                </span>
+              </p>
+            </div>
+            {user?.activitiesSuspended && (
+              <p
+                role="alert"
+                className="flex items-start gap-2 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-[11px] font-bold leading-relaxed text-rose-700"
+              >
+                <Ban className="w-4 h-4 shrink-0 mt-0.5" />
+                <span>{AR.studentPortal.profile.absenceSuspendedNotice}</span>
+              </p>
             )}
-            {savingInterests
-              ? AR.studentPortal.profile.saving
-              : AR.studentPortal.profile.saveInterestsButton}
-          </button>
-        </section>
+          </section>
+        )}
+
+        {isStudent && (
+          <section className="glass-card rounded-3xl p-5 sm:p-6 space-y-4">
+            <div className="space-y-1">
+              <h2 className="text-sm font-black text-slate-800">
+                {AR.studentPortal.profile.interestsTitle}
+              </h2>
+              <p className="text-[11px] text-slate-500">{AR.studentPortal.profile.interestsHint}</p>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+              {INTEREST_KEYS.map((key) => {
+                const checked = interests.includes(key);
+                return (
+                  <label
+                    key={key}
+                    htmlFor={`interest-${key}`}
+                    className={`flex items-center gap-2 p-3 rounded-2xl border cursor-pointer transition text-xs font-bold ${
+                      checked
+                        ? 'bg-mnu-500/10 border-mnu-300 text-mnu-700'
+                        : 'bg-white/70 border-slate-200 text-slate-600 hover:border-mnu-200'
+                    }`}
+                  >
+                    <input
+                      id={`interest-${key}`}
+                      type="checkbox"
+                      checked={checked}
+                      onChange={() => toggleInterest(key)}
+                      className="w-4 h-4 accent-mnu-500"
+                    />
+                    {INTEREST_LABELS[key]}
+                  </label>
+                );
+              })}
+            </div>
+
+            {interestsError && (
+              <p role="alert" className="text-[11px] font-bold text-rose-600">
+                {interestsError}
+              </p>
+            )}
+
+            <button
+              type="button"
+              onClick={handleSaveInterests}
+              disabled={savingInterests}
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-mnu-500 hover:bg-mnu-600 disabled:opacity-60 text-white text-xs font-bold transition active:scale-95"
+            >
+              {savingInterests ? (
+                <RefreshCw className="w-4 h-4 animate-spin" />
+              ) : (
+                <Save className="w-4 h-4" />
+              )}
+              {savingInterests
+                ? AR.studentPortal.profile.saving
+                : AR.studentPortal.profile.saveInterestsButton}
+            </button>
+          </section>
         )}
 
         <section className="glass-card rounded-3xl p-5 sm:p-6 space-y-4">

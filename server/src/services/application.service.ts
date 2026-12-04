@@ -165,6 +165,12 @@ export async function applyToOpportunity(
   if (user.status !== 'active') {
     throw new AppError(403, 'المشاركة متاحة بعد اعتماد حسابك من إدارة النظام أو عميد كليتك');
   }
+  if (user.activitiesSuspended) {
+    throw new AppError(
+      403,
+      'حسابك موقوف من التقديم على الأنشطة بسبب تكرار الغياب — برجاء مراجعة إدارة الأنشطة'
+    );
+  }
   if (!mongoose.isValidObjectId(opportunityId)) {
     throw new AppError(404, 'الفرصة التطوعية غير موجودة');
   }
@@ -308,6 +314,46 @@ export async function withdrawApplication(
   }
 
   return updated;
+}
+
+/**
+ * Cancels one active application exactly as if its owner withdrew: the row
+ * lands on the same 'cancelled' status «طلباتي» already renders as withdrawn,
+ * an accepted seat is released, and the next waitlisted applicant is promoted
+ * under the same conditions as a student withdrawal (auto-approval mode,
+ * before the opportunity starts). Used by the absence-discipline suspension,
+ * which sweeps every active application on not-yet-ended opportunities.
+ * Returns false when the application was no longer active.
+ */
+export async function cancelApplicationAsWithdrawn(application: ApplicationLean): Promise<boolean> {
+  if (!ACTIVE_APPLICATION_STATUSES.includes(application.status)) {
+    return false;
+  }
+
+  const opportunity = await Opportunity.findById(application.opportunity).lean<OpportunityLean>();
+  if (!opportunity) {
+    return false;
+  }
+
+  const now = new Date();
+  const updated = await Application.findOneAndUpdate(
+    { _id: application._id, status: application.status },
+    { $set: { status: 'cancelled', decidedAt: now } },
+    { returnDocument: 'after', runValidators: true }
+  ).lean<ApplicationLean>();
+
+  if (!updated) {
+    return false;
+  }
+
+  if (application.status === 'accepted') {
+    await releaseSlot(opportunity._id, application.category);
+    if (opportunity.approvalMode === 'auto' && now.getTime() < opportunity.startAt.getTime()) {
+      await promoteNextWaitlisted(opportunity, application.category);
+    }
+  }
+
+  return true;
 }
 
 /**
