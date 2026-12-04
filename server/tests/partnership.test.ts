@@ -15,6 +15,7 @@ import type { OpportunityLean } from '../src/models/Opportunity.js';
 import { PartnershipRequest } from '../src/models/PartnershipRequest.js';
 import type { PartnershipRequestLean } from '../src/models/PartnershipRequest.js';
 import { User } from '../src/models/User.js';
+import type { UserLean } from '../src/models/User.js';
 import { seedPartnershipRequests } from '../src/seed/extendedDemoSeed.js';
 import type { TestServer } from './helpers.js';
 import { apiJson, buildTestDbUri, readJson, startTestServer } from './helpers.js';
@@ -423,7 +424,7 @@ describe('Partnership requests («طلبات الشراكة»)', () => {
   });
 
   it('seed_partnership_requests_is_idempotent_and_pre_converts_one_sample', async () => {
-    const adminUser = await User.findById(admin.user).lean();
+    const adminUser = await User.findById(admin.user).lean<UserLean>();
     assert.ok(adminUser);
 
     await seedPartnershipRequests(adminUser, Date.now());

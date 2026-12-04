@@ -140,7 +140,7 @@ function renderAppAt(route: string, user: AuthUser | null) {
 }
 
 beforeAll(() => {
-  mswServer.listen({ onUnhandledRequest: 'error' });
+  mswServer.listen({ onUnhandledFrame: 'error' });
 });
 
 afterEach(() => {
